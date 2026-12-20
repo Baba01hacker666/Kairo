@@ -1,6 +1,6 @@
 import { Time } from './Time.ts';
 import { Scene } from './Scene.ts';
-import { EventEmitter } from './EventSystem.ts';
+import { EventEmitter } from '@kairo/events';
 
 export const EngineState = {
   Stopped: 'STOPPED',

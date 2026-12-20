@@ -20,6 +20,16 @@ func addBody(this js.Value, args []js.Value) interface{} {
 	return nil
 }
 
+func addBox(this js.Value, args []js.Value) interface{} {
+	id := args[0].String()
+	mass := args[1].Float()
+	halfExtents := Vector3{X: args[2].Float(), Y: args[3].Float(), Z: args[4].Float()}
+	rb := NewBoxRigidBody(id, mass, halfExtents)
+	rb.Position = Vector3{X: args[5].Float(), Y: args[6].Float(), Z: args[7].Float()}
+	world.AddBody(rb)
+	return nil
+}
+
 func applyForce(this js.Value, args []js.Value) interface{} {
 	id := args[0].String()
 	fx := args[1].Float()
@@ -60,6 +70,7 @@ func main() {
 	world = NewPhysicsWorld()
 
 	js.Global().Set("KairoPhysicsAddBody", js.FuncOf(addBody))
+	js.Global().Set("KairoPhysicsAddBox", js.FuncOf(addBox))
 	js.Global().Set("KairoPhysicsApplyForce", js.FuncOf(applyForce))
 	js.Global().Set("KairoPhysicsStep", js.FuncOf(stepSimulation))
 	js.Global().Set("KairoPhysicsGetState", js.FuncOf(getBodyState))

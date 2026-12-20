@@ -9,7 +9,9 @@ type RigidBody struct {
 	InverseMass    float64
 	Restitution    float64
 	IsKinematic    bool
-	Radius         float64 // for sphere collision
+	Radius         float64 // sphere radius; unused for boxes
+	HalfExtents    Vector3 // axis-aligned box half sizes
+	IsBox          bool
 }
 
 func NewRigidBody(id string, mass float64, radius float64) *RigidBody {
@@ -25,6 +27,15 @@ func NewRigidBody(id string, mass float64, radius float64) *RigidBody {
 		Radius:      radius,
 		IsKinematic: mass <= 0,
 	}
+}
+
+func NewBoxRigidBody(id string, mass float64, halfExtents Vector3) *RigidBody {
+	rb := NewRigidBody(id, mass, 0)
+	rb.IsBox = true
+	rb.HalfExtents = halfExtents
+	// Static level geometry and vehicle contacts should not trampoline.
+	rb.Restitution = 0
+	return rb
 }
 
 func (rb *RigidBody) ApplyForce(f Vector3) {

@@ -1,4 +1,4 @@
-import { Color, Vector3 } from '../../core/src/Math.ts';
+import { Color, Vector3 } from '../../math/src/Math.ts';
 
 export const LightType = {
   Directional: 'DIRECTIONAL',

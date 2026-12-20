@@ -32,7 +32,7 @@ export class BrambleGolem {
   private static readonly _dustPos = new THREE.Vector3();
 
   constructor(
-    scene: THREE.Scene,
+    scene: THREE.Object3D,
     sparkleParticles: ParticleSystem,
     dustParticles: ParticleSystem,
     audio: ForestAudio
@@ -115,10 +115,36 @@ export class BrambleGolem {
     this.group.add(this.shockwaveRing);
   }
 
-  public takeDamage(damage: number, onDefeated: () => void) {
-    if (!this.isAlive) return;
+  public reset(): void {
+    this.hp = this.maxHp;
+    this.isAlive = true;
+    this.isVulnerable = false;
+    this.attackTimer = 0;
+    this.slamAnimTimer = 0;
+    this.vulnerableTimer = 0;
+    this.shockwaveActive = false;
+    this.shockwaveRadius = 0;
+    this.shockwaveMat.opacity = 0;
+    this.shockwaveRing.scale.set(1, 1, 1);
+    this.coreMat.emissive.setHex(0x6d28d9);
+    this.group.visible = GameState.instance.currentLevel === 1;
+  }
 
-    this.hp -= damage;
+  public syncWithSave(): void {
+    this.hp = GameState.instance.brambleHp;
+    this.isAlive = !GameState.instance.brambleDefeated && this.hp > 0;
+    this.isVulnerable = false;
+    this.shockwaveActive = false;
+    this.shockwaveMat.opacity = 0;
+    this.group.visible = this.isAlive && GameState.instance.currentLevel === 1;
+  }
+
+  /** Returns true only when an exposed core actually accepted the hit. */
+  public takeDamage(damage: number, onDefeated: () => void): boolean {
+    if (!this.isAlive || !this.isVulnerable || damage <= 0) return false;
+
+    this.hp = Math.max(0, this.hp - damage);
+    GameState.instance.setBossHealth('bramble', this.hp);
     this.dustParticles.emitBurst(this.group.position, 'dust_footstep', 35);
     this.sparkleParticles.emitBurst(this.group.position, 'sparkle', 25);
     this.audio.playSound('push');
@@ -138,6 +164,7 @@ export class BrambleGolem {
       this.audio.playSound('fanfare');
       onDefeated();
     }
+    return true;
   }
 
   public update(
@@ -151,6 +178,7 @@ export class BrambleGolem {
       this.group.visible = this.isAlive && GameState.instance.currentLevel === 1;
       return;
     }
+    this.group.visible = true;
 
     this.attackTimer += dt;
 

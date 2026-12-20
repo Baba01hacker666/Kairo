@@ -1,94 +1,67 @@
-/**
- * Record The Arrival cinematic using Playwright's native video capture.
- * Runs a local Vite preview server, loads the scene, waits for the full
- * cinematic to play through, then saves the .webm to the artifacts dir.
- */
 import { chromium } from 'playwright';
-import fs from 'fs';
-import path from 'path';
-import { fileURLToPath } from 'url';
+import { preview } from 'vite';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const ROOT = path.resolve(__dirname, '..');
-const ARTIFACT_DIR = path.join(ROOT, 'scripts', 'artifacts');
-const VIDEO_PATH  = path.join(ARTIFACT_DIR, 'the-arrival.webm');
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const ARTIFACT_DIR = path.join(ROOT, 'output', 'arrival');
+const TEMP_VIDEO_DIR = path.join(ARTIFACT_DIR, 'tmp_video');
+const ORIGIN = 'http://127.0.0.1:4173';
 
-if (!fs.existsSync(ARTIFACT_DIR)) fs.mkdirSync(ARTIFACT_DIR, { recursive: true });
-
-async function record() {
-
-  console.log('Launching headless Chromium with video recording...');
-  const browser = await chromium.launch({
-    headless: true,
-    args: [
-      '--use-gl=swiftshader',
-      '--no-sandbox',
-      '--disable-setuid-sandbox',
-      '--ignore-gpu-blocklist',
-      '--disable-dev-shm-usage',
-      '--disable-web-security',
-      '--enable-webgl',
-    ]
+async function run() {
+  fs.mkdirSync(TEMP_VIDEO_DIR, { recursive: true });
+  const server = await preview({
+    root: ROOT,
+    preview: { host: '127.0.0.1', port: 4173, strictPort: true }
   });
+  let browser;
 
-  // Playwright writes video to a temp dir; we move it afterwards.
-  const tmpVideoDir = path.join(ARTIFACT_DIR, 'tmp_video');
-  if (!fs.existsSync(tmpVideoDir)) fs.mkdirSync(tmpVideoDir, { recursive: true });
+  try {
+    browser = await chromium.launch({
+      headless: true,
+      args: [
+        '--use-gl=swiftshader',
+        '--no-sandbox',
+        '--disable-setuid-sandbox',
+        '--ignore-gpu-blocklist',
+        '--disable-dev-shm-usage'
+      ]
+    });
+    const context = await browser.newContext({
+      viewport: { width: 1280, height: 720 },
+      recordVideo: { dir: TEMP_VIDEO_DIR, size: { width: 1280, height: 720 } }
+    });
+    const page = await context.newPage();
+    page.on('console', message => console.log('[browser]', message.text()));
+    page.on('pageerror', error => console.error('[browser]', error.message));
 
-  const context = await browser.newContext({
-    viewport: { width: 1280, height: 720 },
-    // Playwright native video recording — records everything rendered.
-    recordVideo: {
-      dir: tmpVideoDir,
-      size: { width: 1280, height: 720 }
-    }
-  });
+    const url = `${ORIGIN}/examples/the-arrival/index.html`;
+    console.log(`Opening ${url}`);
+    await page.goto(url, { waitUntil: 'networkidle', timeout: 30000 });
 
-  const page = await context.newPage();
+    // Capture the complete cinematic, including its fade-out and end card.
+    console.log('Recording cinematic (65 seconds)...');
+    await page.waitForTimeout(65000);
+    await page.screenshot({ path: path.join(ARTIFACT_DIR, 'the-arrival-frame.png') });
 
-  page.on('console', m => console.log('  [browser]', m.text()));
-  page.on('pageerror', e => console.error('  [browser ERROR]', e.message));
+    const video = page.video();
+    if (!video) throw new Error('Playwright did not create a video for this page.');
+    await context.close();
+    await browser.close();
+    browser = null;
 
-  const URL = 'http://localhost:4173/examples/the-arrival/index.html';
-  console.log(`Opening: ${URL}`);
-  await page.goto(URL, { waitUntil: 'networkidle', timeout: 30000 });
-
-  // The cinematic auto-starts after 750 ms. Total runtime is ~50 s.
-  // We wait 65 s to capture everything including fade-out + end card.
-  console.log('Recording cinematic (65 seconds)...');
-  await page.waitForTimeout(65000);
-
-  // Take a mid-point screenshot for quick inspection.
-  const screenshotPath = path.join(ARTIFACT_DIR, 'the-arrival-frame.png');
-  await page.screenshot({ path: screenshotPath });
-  console.log(`Screenshot saved: ${screenshotPath}`);
-
-  console.log('Closing browser and flushing video...');
-  const video = page.video();
-  await context.close(); // flushes the video file
-  await browser.close();
-
-  // Move the written video to a predictable path.
-  if (video) {
-    const savedPath = await video.path();
-    if (savedPath && fs.existsSync(savedPath)) {
-      fs.copyFileSync(savedPath, VIDEO_PATH);
-      console.log(`Video saved: ${VIDEO_PATH}`);
-    }
-  } else {
-    // Fallback: find any .webm in the tmp dir.
-    const files = fs.readdirSync(tmpVideoDir).filter(f => f.endsWith('.webm'));
-    if (files.length) {
-      fs.copyFileSync(path.join(tmpVideoDir, files[0]), VIDEO_PATH);
-      console.log(`Video saved (fallback): ${VIDEO_PATH}`);
-    }
+    const recordedPath = await video.path();
+    fs.copyFileSync(recordedPath, path.join(ARTIFACT_DIR, 'the-arrival.webm'));
+    fs.rmSync(TEMP_VIDEO_DIR, { recursive: true, force: true });
+    console.log(`Video saved: ${path.join(ARTIFACT_DIR, 'the-arrival.webm')}`);
+  } finally {
+    await browser?.close();
+    await server.close();
   }
-
-  console.log('Done.');
-  process.exit(0);
 }
 
-record().catch(err => {
-  console.error('Recording failed:', err);
-  process.exit(1);
+run().catch(error => {
+  console.error('Arrival recording failed:', error);
+  process.exitCode = 1;
 });

@@ -334,6 +334,18 @@ body, html {
   display: flex;
   align-items: center;
   gap: 6px;
+  min-width: 0;
+}
+
+.top-bar-start {
+  min-width: 0;
+}
+
+#project-demo-select {
+  width: 228px;
+  min-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .btn {
@@ -620,6 +632,7 @@ select.btn option {
    -------------------------------------------------------------------------- */
 .center-container {
   flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   position: relative;
@@ -1226,3 +1239,70 @@ input[type="range"]::-webkit-slider-thumb:hover {
   word-break: break-all;
 }
 
+
+/* Keep the complete toolbar usable at laptop widths instead of letting its
+   intrinsic content widen the document and crop the inspector. */
+@media (max-width: 1400px) {
+  .top-bar {
+    height: auto;
+    min-height: 40px;
+    flex-wrap: wrap;
+    justify-content: center;
+    padding: 5px 8px;
+    row-gap: 5px;
+    overflow: visible;
+  }
+
+  .top-bar-start { order: 1; margin-right: auto; }
+  .menu-items { order: 2; }
+  .toolbar-controls {
+    order: 3;
+    width: 100%;
+    justify-content: center;
+    flex-wrap: wrap;
+    row-gap: 5px;
+  }
+}
+
+@media (max-width: 900px) {
+  .sidebar-panel {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    box-shadow: 0 0 28px rgba(0, 0, 0, 0.65);
+  }
+  .sidebar-left { left: 0; }
+  .sidebar-right { right: 0; }
+  .sidebar-left.collapsed { margin-left: 0; transform: translateX(-100%); }
+  .sidebar-right.collapsed { margin-right: 0; transform: translateX(100%); }
+  .center-container { width: 100%; }
+  .brand > span { display: none; }
+}
+
+@media (max-width: 700px) {
+  .menu-items { display: none; }
+  .top-bar-start { margin-right: 0; }
+  .toolbar-controls {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    padding-bottom: 3px;
+  }
+  .toolbar-controls > * { flex-shrink: 0; }
+  #project-demo-select { width: 190px; }
+  .status-bar > span:last-child { display: none; }
+}
+
+#mobile-touch-overlay .btn { touch-action: none; }
+@media (pointer: coarse) {
+  .camera-controls-overlay { bottom: 102px; }
+}
+
+.video-transport { gap: 8px; }
+.video-transport-group { min-width: 0; }
+.video-transport .btn { padding-left: 7px; padding-right: 7px; }
+@media (max-width: 1100px) {
+  .video-transport { flex-wrap: wrap; }
+  .video-transport-group { flex-wrap: wrap; }
+  #tab-video-editor { overflow-y: auto; }
+}

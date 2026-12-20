@@ -1,4 +1,4 @@
-import { EventEmitter } from '../../core/src/EventSystem.ts';
+import { EventEmitter } from '../../events/src/EventSystem.ts';
 import { AudioManager } from './Audio.ts';
 
 export interface VoiceProfile {

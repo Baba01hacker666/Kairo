@@ -2,759 +2,176 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Kairo Engine - Next-Gen Modular 2D/3D Hybrid Game Engine</title>
-  
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
-  
-  <style>
-    :root {
-      --bg-dark: #05070f;
-      --bg-card: rgba(15, 23, 42, 0.7);
-      --border-color: rgba(255, 255, 255, 0.1);
-      --accent-primary: #38bdf8;
-      --accent-secondary: #818cf8;
-      --accent-glow: #c084fc;
-      --text-main: #f8fafc;
-      --text-muted: #94a3b8;
-    }
-
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-
-    body {
-      background: var(--bg-dark);
-      color: var(--text-main);
-      font-family: 'Inter', sans-serif;
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      padding-bottom: 80px;
-      overflow-x: hidden;
-    }
-
-    /* Ambient Background Glows */
-    .bg-glow-1 {
-      position: absolute;
-      top: -150px;
-      left: 50%;
-      transform: translateX(-50%);
-      width: 800px;
-      height: 450px;
-      background: radial-gradient(circle, rgba(56, 189, 248, 0.15) 0%, rgba(129, 140, 248, 0.1) 40%, rgba(0,0,0,0) 70%);
-      filter: blur(60px);
-      pointer-events: none;
-      z-index: 0;
-    }
-
-    /* Animation Initial States */
-    header .badge-pill,
-    header h1,
-    header p.subtitle,
-    header .stats-bar,
-    .filter-container,
-    .card {
-      opacity: 0;
-      visibility: hidden;
-    }
-
-    /* Custom Cursor Glow */
-    #cursor-glow {
-      position: fixed;
-      top: 0;
-      left: 0;
-      width: 600px;
-      height: 600px;
-      background: radial-gradient(circle, rgba(168, 85, 247, 0.15) 0%, rgba(56, 189, 248, 0) 70%);
-      border-radius: 50%;
-      pointer-events: none;
-      z-index: 1;
-      mix-blend-mode: screen;
-      opacity: 0;
-    }
-
-    /* Hero Header */
-    header {
-      position: relative;
-      z-index: 10;
-      text-align: center;
-      margin-top: 60px;
-      margin-bottom: 40px;
-      padding: 0 24px;
-      max-width: 900px;
-    }
-
-    .badge-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 6px 16px;
-      border-radius: 9999px;
-      background: rgba(56, 189, 248, 0.1);
-      border: 1px solid rgba(56, 189, 248, 0.3);
-      color: var(--accent-primary);
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 12px;
-      font-weight: 600;
-      margin-bottom: 20px;
-      box-shadow: 0 0 20px rgba(56, 189, 248, 0.2);
-    }
-
-    .dot-live {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: #10b981;
-      box-shadow: 0 0 10px #10b981;
-    }
-
-    h1 {
-      font-size: 54px;
-      font-weight: 900;
-      letter-spacing: -1.5px;
-      line-height: 1.1;
-      margin-bottom: 16px;
-      background: linear-gradient(135deg, #ffffff 0%, #cbd5e1 40%, #38bdf8 70%, #a855f7 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-    }
-
-    p.subtitle {
-      color: var(--text-muted);
-      font-size: 18px;
-      line-height: 1.6;
-      max-width: 720px;
-      margin: 0 auto 36px auto;
-    }
-
-    /* Stats Bar */
-    .stats-bar {
-      display: flex;
-      justify-content: center;
-      gap: 32px;
-      flex-wrap: wrap;
-      margin-bottom: 40px;
-      padding: 16px 28px;
-      background: rgba(15, 23, 42, 0.6);
-      border: 1px solid var(--border-color);
-      border-radius: 16px;
-      backdrop-filter: blur(12px);
-    }
-
-    .stat-item {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-    }
-    .stat-num {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 20px;
-      font-weight: 700;
-      color: var(--accent-primary);
-    }
-    .stat-label {
-      font-size: 11px;
-      color: var(--text-muted);
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-    }
-
-    /* Controls: Search & Category Filters */
-    .filter-container {
-      position: relative;
-      z-index: 10;
-      width: 100%;
-      max-width: 1100px;
-      padding: 0 24px;
-      margin-bottom: 32px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 16px;
-    }
-
-    .filter-tabs {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-      justify-content: center;
-    }
-
-    .filter-tab {
-      background: rgba(15, 23, 42, 0.7);
-      border: 1px solid var(--border-color);
-      color: var(--text-muted);
-      padding: 8px 18px;
-      border-radius: 12px;
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all 0.2s;
-    }
-
-    .filter-tab:hover, .filter-tab.active {
-      color: white;
-      border-color: var(--accent-primary);
-      background: rgba(56, 189, 248, 0.15);
-      box-shadow: 0 4px 12px rgba(56, 189, 248, 0.15);
-    }
-
-    /* Main Grid */
-    .grid {
-      position: relative;
-      z-index: 10;
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-      gap: 24px;
-      width: 100%;
-      max-width: 1100px;
-      padding: 0 24px;
-    }
-
-    /* Cards */
-    .card {
-      background: var(--bg-card);
-      border: 1px solid var(--border-color);
-      border-radius: 20px;
-      overflow: hidden;
-      text-decoration: none;
-      color: white;
-      transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-      display: flex;
-      flex-direction: column;
-      position: relative;
-      backdrop-filter: blur(12px);
-    }
-
-    .card:hover {
-      transform: translateY(-6px);
-      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6), 0 0 30px rgba(56, 189, 248, 0.2);
-      border-color: rgba(56, 189, 248, 0.4);
-    }
-
-    /* Featured Studio Card */
-    .card.featured {
-      grid-column: 1 / -1;
-      background: linear-gradient(135deg, rgba(30, 27, 75, 0.8), rgba(15, 23, 42, 0.9));
-      border: 2px solid rgba(129, 140, 248, 0.4);
-      box-shadow: 0 0 40px rgba(129, 140, 248, 0.25);
-    }
-    .card.featured:hover {
-      border-color: rgba(168, 85, 247, 0.6);
-      box-shadow: 0 20px 50px rgba(168, 85, 247, 0.3);
-    }
-
-    .card-header-icon {
-      height: 140px;
-      background: linear-gradient(135deg, rgba(56, 189, 248, 0.1), rgba(129, 140, 248, 0.05));
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 54px;
-      border-bottom: 1px solid var(--border-color);
-      position: relative;
-    }
-
-    .card-content {
-      padding: 24px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      flex: 1;
-    }
-
-    .card-meta {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-
-    .card-badge {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 10px;
-      font-weight: 700;
-      padding: 4px 10px;
-      border-radius: 6px;
-      background: rgba(56, 189, 248, 0.15);
-      color: var(--accent-primary);
-      border: 1px solid rgba(56, 189, 248, 0.3);
-      text-transform: uppercase;
-    }
-
-    .card h2 {
-      font-size: 20px;
-      font-weight: 700;
-      margin: 0;
-      line-height: 1.3;
-    }
-
-    .card p {
-      font-size: 13.5px;
-      margin: 0;
-      color: var(--text-muted);
-      line-height: 1.6;
-    }
-
-    .card-footer {
-      margin-top: auto;
-      padding-top: 12px;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--accent-primary);
-    }
-
-    footer {
-      margin-top: 60px;
-      color: var(--text-muted);
-      font-size: 13px;
-      text-align: center;
-    }
-  </style>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#070b14">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="Kairo is a modular TypeScript 2D/3D game engine with ECS, physics, WebAssembly backends, browser games, and a web-based studio.">
+  <meta property="og:title" content="Kairo Engine — Build worlds. Play what’s next.">
+  <meta property="og:description" content="Explore playable games and technical demos built with Kairo’s modular web game engine.">
+  <meta property="og:type" content="website">
+  <title>Kairo Engine — Modular 2D/3D Web Game Engine</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <script type="module" src="/hub/main.ts"></script>
 </head>
 <body>
-  <div id="cursor-glow"></div>
-  <div class="bg-glow-1"></div>
+  <a class="skip-link" href="#demos">Skip to experiences</a>
+  <div class="ambient ambient-one" aria-hidden="true"></div>
+  <div class="ambient ambient-two" aria-hidden="true"></div>
 
-  <header>
-    <div class="badge-pill">
-      <span class="dot-live"></span> KAIRO HYBRID ENGINE v1.0 PRO
-    </div>
-    <h1>High-Performance 2D/3D Web Engine & Studio</h1>
-    <p class="subtitle">
-      Decoupled WebAssembly physics backends, WebGL & Three.js graphics, pure TypeScript ECS, and an integrated Web Studio Editor.
-    </p>
-
-    <div class="stats-bar">
-      <div class="stat-item">
-        <span class="stat-num">15</span>
-        <span class="stat-label">Packages</span>
-      </div>
-      <div class="stat-item">
-        <span class="stat-num">15</span>
-        <span class="stat-label">Playable Demos</span>
-      </div>
-      <div class="stat-item">
-        <span class="stat-num">Go + WASM</span>
-        <span class="stat-label">Physics Backend</span>
-      </div>
-      <div class="stat-item">
-        <span class="stat-num">23 / 23</span>
-        <span class="stat-label">Tests Passing</span>
-      </div>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="./" aria-label="Kairo Engine home">
+        <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true">
+          <defs><linearGradient id="brand-gradient" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#67e8f9"/><stop offset="1" stop-color="#818cf8"/></linearGradient></defs>
+          <rect x="1" y="1" width="38" height="38" rx="12" fill="#0d1627" stroke="url(#brand-gradient)" stroke-opacity=".65"/>
+          <path d="M12 10v20M13 21l14-11M13 20l15 11" fill="none" stroke="url(#brand-gradient)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>KAIRO<span class="brand-dot">.</span></span>
+      </a>
+      <nav class="main-nav" aria-label="Main navigation">
+        <a href="#demos">Experiences</a>
+        <a href="#engine">Engine</a>
+        <a href="https://github.com/Baba01hacker666/Kairo/blob/main/README.md" target="_blank" rel="noreferrer">Docs</a>
+      </nav>
+      <a class="github-link" href="https://github.com/Baba01hacker666/Kairo" target="_blank" rel="noreferrer" aria-label="Kairo on GitHub">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.87c-2.78.6-3.37-1.18-3.37-1.18-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.61.07-.61 1 .07 1.53 1.03 1.53 1.03.9 1.53 2.34 1.09 2.91.83.09-.65.35-1.09.64-1.34-2.22-.25-4.56-1.11-4.56-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.64 0 0 .84-.27 2.75 1.02A9.56 9.56 0 0 1 12 6.82a9.6 9.6 0 0 1 2.5.34c1.91-1.29 2.75-1.02 2.75-1.02.55 1.37.2 2.39.1 2.64.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.85V21c0 .27.18.58.69.48A10 10 0 0 0 12 2Z"/></svg>
+        <span>GitHub</span>
+      </a>
     </div>
   </header>
 
-  <!-- Filter Category Tabs -->
-  <div class="filter-container">
-    <div class="filter-tabs">
-      <button class="filter-tab active" data-filter="all">All Demos & Tools</button>
-      <button class="filter-tab" data-filter="studio">Studio & Editor</button>
-      <button class="filter-tab" data-filter="wasm">Go & WASM</button>
-      <button class="filter-tab" data-filter="3d">3D Games</button>
-      <button class="filter-tab" data-filter="physics">Physics & Babylon</button>
-      <button class="filter-tab" data-filter="ai">AI & Tech Demos</button>
-    </div>
-  </div>
-
-  <!-- Cards Grid -->
-  <div class="grid" id="demo-grid">
-    <!-- Featured Fox Odyssey 3D Adventure Card -->
-    <a href="examples/fox-odyssey/index.html" class="card featured" data-cat="3d physics">
-      <div class="card-header-icon" style="height: 150px; background: linear-gradient(135deg, rgba(245, 158, 11, 0.35), rgba(16, 185, 129, 0.3));">
-        🦊
-      </div>
-      <div class="card-content">
-        <div class="card-meta">
-          <span class="card-badge" style="background: rgba(245, 158, 11, 0.25); color: #fbbf24; border-color: rgba(245, 158, 11, 0.5);">NEW: 3D ADVENTURE</span>
-          <span style="font-size: 11px; color: #34d399; font-weight: 700;">Full 3D World & Physics</span>
+  <main>
+    <section class="hero page-width" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="status-dot"></span> Open-source web game engine</p>
+        <h1 id="hero-title">Build worlds.<br><span>Play what’s next.</span></h1>
+        <p class="hero-description">A modular TypeScript engine for 2D and 3D games, with ECS, flexible physics, WebAssembly backends, and a browser-based studio.</p>
+        <div class="hero-actions">
+          <a class="button button-primary" href="examples/fox-odyssey/index.html">
+            Play Fox Odyssey
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h11m-4-4 4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </a>
+          <a class="button button-secondary" href="editor/index.html">Open Studio</a>
         </div>
-        <h2>🦊 Fox Odyssey: The Ancient Grove</h2>
-        <p>A gorgeous, atmospheric 3D Fox exploration adventure! Features skeletal animation blending, procedural water shaders, bouncy physics mushrooms, companion ducklings, spirit chime resonance, and ancient wisp quests.</p>
-        <div class="card-footer" style="color: #fbbf24; font-weight: 800;">Play Fox Odyssey 3D Adventure →</div>
+        <a class="text-link" href="#demos">Explore the demo library <span aria-hidden="true">↓</span></a>
       </div>
+
+      <div class="hero-visual">
+        <div class="hero-image-frame">
+          <img src="/images/fox-odyssey-key-art.jpg" alt="An orange fox looking toward a glowing ancient tree in a misty turquoise forest" width="1332" height="750" fetchpriority="high" decoding="async">
+          <div class="hero-image-overlay" aria-hidden="true"></div>
+          <div class="hero-caption">
+            <span>Featured expedition</span>
+            <strong>Fox Odyssey</strong>
+            <small>The Ancient Grove</small>
+          </div>
+          <div class="playable-chip"><span class="status-dot"></span> Playable in browser</div>
+        </div>
+        <div class="hero-orbit" aria-hidden="true"></div>
+      </div>
+    </section>
+
+    <section class="stats-strip page-width" aria-label="Engine highlights">
+      <div><strong data-demo-count>—</strong><span>Playable experiences</span></div>
+      <div><strong>2D + 3D</strong><span>One modular runtime</span></div>
+      <div><strong>TS + Go + WASM</strong><span>Hybrid by design</span></div>
+      <div><strong>WebGL / WebGPU</strong><span>Graphics backends</span></div>
+    </section>
+
+    <section class="library page-width" id="demos" aria-labelledby="library-title">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">The playground</p>
+          <h2 id="library-title">Choose your next world.</h2>
+        </div>
+        <p>Games, rendering experiments, AI labs, and engine tools—all running on the web.</p>
+      </div>
+
+      <div class="library-toolbar">
+        <div class="search-box">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="m13 13 4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+          <label class="sr-only" for="demo-search">Search experiences</label>
+          <input id="demo-search" type="search" placeholder="Search games, physics, WASM…" autocomplete="off" spellcheck="false">
+          <button id="search-clear" type="button" aria-label="Clear search" hidden>×</button>
+          <kbd aria-hidden="true">/</kbd>
+        </div>
+        <div class="filter-tabs" role="group" aria-label="Filter experiences">
+          <button class="filter-tab active" type="button" data-filter="all" aria-pressed="true">All</button>
+          <button class="filter-tab" type="button" data-filter="3d" aria-pressed="false">3D games</button>
+          <button class="filter-tab" type="button" data-filter="physics" aria-pressed="false">Physics</button>
+          <button class="filter-tab" type="button" data-filter="ai" aria-pressed="false">AI & tech</button>
+          <button class="filter-tab" type="button" data-filter="wasm" aria-pressed="false">Go & WASM</button>
+          <button class="filter-tab" type="button" data-filter="studio" aria-pressed="false">Studio</button>
+        </div>
+      </div>
+
+      <p class="result-count" id="result-count" role="status" aria-live="polite">Loading experiences…</p>
+      <div class="demo-grid" id="demo-grid"></div>
+      <div class="empty-state" id="empty-state" hidden>
+        <span aria-hidden="true">⌕</span>
+        <h3>No experiences found</h3>
+        <p>Try a different search or reset the filters.</p>
+        <button class="button button-secondary" type="button">Reset filters</button>
+      </div>
+      <noscript><p class="noscript-note">Enable JavaScript for the interactive catalog, or go straight to <a href="examples/fox-odyssey/index.html">Fox Odyssey</a> and <a href="editor/index.html">Kairo Studio</a>.</p></noscript>
+    </section>
+
+    <section class="engine-section page-width" id="engine" aria-labelledby="engine-title">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">Under the hood</p>
+          <h2 id="engine-title">Everything you need.<br>Nothing forced.</h2>
+        </div>
+        <p>Use the high-level app wrapper or compose individual packages. The architecture stays out of your way.</p>
+      </div>
+
+      <div class="engine-grid">
+        <article class="engine-card">
+          <span class="engine-icon">01</span>
+          <h3>Modular at the core</h3>
+          <p>ECS, scenes, input, audio, animation, assets, quests, dialogue, and saves are separate systems you can adopt independently.</p>
+        </article>
+        <article class="engine-card">
+          <span class="engine-icon">02</span>
+          <h3>Physics without borders</h3>
+          <p>Use the TypeScript physics layer, Cannon, Babylon/Havok, or a decoupled Go WebAssembly backend.</p>
+        </article>
+        <article class="engine-card">
+          <span class="engine-icon">03</span>
+          <h3>Rendering that scales</h3>
+          <p>Instancing, adaptive resolution, quality tiers, and lazy post-processing keep dense scenes practical on more devices.</p>
+        </article>
+        <article class="engine-card code-card">
+          <div class="code-card-header"><span>Quick start</span><span>TypeScript</span></div>
+          <div class="code-intro">
+            <h3>From idea to interaction.</h3>
+            <p>Start with the high-level wrapper, then drop into individual systems when you need more control.</p>
+            <a class="text-link" href="https://github.com/Baba01hacker666/Kairo/blob/main/README.md" target="_blank" rel="noreferrer">Read the quick start <span aria-hidden="true">↗</span></a>
+          </div>
+          <pre><code><span class="code-purple">import</span> { KairoApp } <span class="code-purple">from</span> <span class="code-green">'kairo-engine'</span>;
+
+<span class="code-purple">const</span> app = <span class="code-purple">new</span> <span class="code-blue">KairoApp</span>({
+  canvas: <span class="code-green">'#game-canvas'</span>
+});
+
+app.<span class="code-blue">createBox</span>({
+  size: [<span class="code-orange">1</span>, <span class="code-orange">1</span>, <span class="code-orange">1</span>],
+  physics: <span class="code-green">'dynamic'</span>
+});
+
+<span class="code-purple">await</span> app.<span class="code-blue">start</span>();</code></pre>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer page-width">
+    <a class="brand footer-brand" href="./" aria-label="Kairo Engine home">
+      <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true"><rect x="1" y="1" width="38" height="38" rx="12" fill="#0d1627" stroke="#67e8f9" stroke-opacity=".5"/><path d="M12 10v20M13 21l14-11M13 20l15 11" fill="none" stroke="#67e8f9" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>KAIRO<span class="brand-dot">.</span></span>
     </a>
-
-    <!-- Featured EasyScript 3D Game Card -->
-    <a href="examples/easy-script-game/index.html" class="card featured" data-cat="3d studio">
-      <div class="card-header-icon" style="height: 140px; background: linear-gradient(135deg, rgba(99, 102, 241, 0.3), rgba(16, 185, 129, 0.25));">
-        ⚡
-      </div>
-      <div class="card-content">
-        <div class="card-meta">
-          <span class="card-badge" style="background: rgba(99, 102, 241, 0.2); color: #818cf8; border-color: rgba(99, 102, 241, 0.4);">NEW: EASY SCRIPT 3D GAME</span>
-          <span style="font-size: 11px; color: #10b981; font-weight: 700;">100% Beginner API</span>
-        </div>
-        <h2>⚡ Gem Hunter 3D Quest (EasyScript)</h2>
-        <p>A full 3D quest game written entirely using Kairo's ultra-simple <code>EasyScript</code> API! Includes spinning collectibles, particle bursts, jumping physics, AI chaser bots, and live in-game code view.</p>
-        <div class="card-footer" style="color: #818cf8; font-weight: 800;">Play Gem Hunter 3D Quest →</div>
-      </div>
-    </a>
-
-    <!-- Featured Studio Editor Card -->
-    <a href="editor/index.html" class="card featured" data-cat="studio">
-      <div class="card-header-icon" style="height: 160px; background: linear-gradient(135deg, rgba(129, 140, 248, 0.2), rgba(168, 85, 247, 0.15));">
-        🎛️
-      </div>
-      <div class="card-content">
-        <div class="card-meta">
-          <span class="card-badge" style="background: rgba(168, 85, 247, 0.2); color: #c084fc; border-color: rgba(168, 85, 247, 0.4);">STUDIO EDITOR & GAME SUITE</span>
-          <span style="font-size: 11px; color: #a78bfa;">Interactive 2D/3D Studio</span>
-        </div>
-        <h2>Kairo Engine Studio & Web Editor</h2>
-        <p>Full 2D/3D visual level editor with Scene Hierarchy tree, Entity Inspector, Animation tab, Particle editor, Profiler, and embedded Playable Stickman Platformer game with mobile touch controls!</p>
-        <div class="card-footer" style="color: #c084fc;">
-          Launch Kairo Studio Editor →
-        </div>
-      </div>
-    </a>
-
-    <!-- WASM/SoA 10,000+ Entity Asteroid Swarm -->
-    <a href="examples/wasm-asteroid-swarm/index.html" class="card" data-cat="wasm 3d physics">
-      <div class="card-header-icon">☄️</div>
-      <div class="card-content">
-        <div class="card-meta">
-          <span class="card-badge" style="background: rgba(56, 189, 248, 0.15); color: #38bdf8; border-color: rgba(56, 189, 248, 0.3);">WASM/SOA VECTOR SIMD</span>
-        </div>
-        <h2>10,000+ Entity WASM/SoA Physics Swarm</h2>
-        <p>Ultra high-speed Structure-of-Arrays (SoA) SIMD vector engine running 5,000 to 10,000 active 3D colliding asteroids at sustained 60 FPS in a single draw call!</p>
-        <div class="card-footer" style="color: #38bdf8;">Launch 10K Swarm Demo →</div>
-      </div>
-    </a>
-
-    <!-- Go + Three.js Fox -->
-    <a href="examples/go-fox/index.html" class="card" data-cat="wasm 3d">
-      <div class="card-header-icon">🦊</div>
-      <div class="card-content">
-        <div class="card-meta">
-          <span class="card-badge">HYBRID WASM + THREE.JS</span>
-        </div>
-        <h2>Go WASM + Three.js Fox Adventure</h2>
-        <p>Decoupled engine architecture: Golang WebAssembly backend handles physics & collisions while Three.js renders PBR GLTF fox character animations.</p>
-        <div class="card-footer">Play Hybrid Fox Demo →</div>
-      </div>
-    </a>
-
-    <!-- Go + Raylib System Tester -->
-    <a href="examples/go-raylib-tester/index.html" class="card" data-cat="wasm physics">
-      <div class="card-header-icon">🔥</div>
-      <div class="card-content">
-        <div class="card-meta">
-          <span class="card-badge" style="background: rgba(0, 173, 216, 0.15); color: #00ADD8; border-color: rgba(0, 173, 216, 0.3);">GO WASM & RAYLIB</span>
-        </div>
-        <h2>Go + Raylib System Tester</h2>
-        <p>WebAssembly test suite & drawing engine library powered by Go & Raylib! Includes 2D physics, 3D mesh rendering, and ECS stress testing.</p>
-        <div class="card-footer" style="color: #00ADD8;">Run Raylib Tester →</div>
-      </div>
-    </a>
-
-    <!-- Stickman 3D -->
-    <a href="examples/stickman-game/index.html" class="card" data-cat="3d physics">
-      <div class="card-header-icon">🤸</div>
-      <div class="card-content">
-        <div class="card-meta">
-          <span class="card-badge">TYPESCRIPT ECS</span>
-        </div>
-        <h2>Modern Stickman 3D Platformer</h2>
-        <p>A full 2.5D physics platformer built on pure TypeScript Kairo ECS with custom character rigs, animations, collectables, and touch controls.</p>
-        <div class="card-footer">Play Stickman Game →</div>
-      </div>
-    </a>
-
-    <!-- Go Runner -->
-    <a href="examples/go-runner/index.html" class="card" data-cat="wasm 3d">
-      <div class="card-header-icon">🏃</div>
-      <div class="card-content">
-        <div class="card-meta">
-          <span class="card-badge">PURE GO SOFTWARE</span>
-        </div>
-        <h2>3D Infinite Runner</h2>
-        <p>A 3D infinite runner game built natively in Golang WebAssembly CPU software renderer with mobile touch controls!</p>
-        <div class="card-footer">Play Go Runner →</div>
-      </div>
-    </a>
-
-    <!-- Golang WASM 3D -->
-    <a href="examples/go-wasm/index.html" class="card" data-cat="wasm">
-      <div class="card-header-icon">🐹</div>
-      <div class="card-content">
-        <div class="card-meta">
-          <span class="card-badge">WASM 3D RENDERER</span>
-        </div>
-        <h2>Golang WASM 3D Engine</h2>
-        <p>A custom software 3D renderer written in Go, doing all vertex transformations & rasterization manually on the CPU to HTML5 Canvas 2D.</p>
-        <div class="card-footer">Explore Go Software Renderer →</div>
-      </div>
-    </a>
-
-    <!-- Babylon.js + Havok -->
-    <a href="examples/babylon-havok/index.html" class="card" data-cat="physics">
-      <div class="card-header-icon">🔮</div>
-      <div class="card-content">
-        <div class="card-meta">
-          <span class="card-badge">BABYLON + HAVOK</span>
-        </div>
-        <h2>Babylon.js + Havok Physics</h2>
-        <p>High-fidelity physics simulation combining Babylon.js graphics pipeline with Microsoft Havok WebAssembly physics integration.</p>
-        <div class="card-footer">Launch Havok Simulation →</div>
-      </div>
-    </a>
-
-    <!-- Mobile Shooter FPS -->
-    <a href="examples/babylon-shooter/index.html" class="card" data-cat="physics 3d">
-      <div class="card-header-icon">🔫</div>
-      <div class="card-content">
-        <div class="card-meta">
-          <span class="card-badge">MOBILE FPS</span>
-        </div>
-        <h2>Mobile FPS Shooter</h2>
-        <p>First-person shooter featuring virtual joysticks for mobile devices, physics-based projectile ballistics, and GLTF asset destruction.</p>
-        <div class="card-footer">Play FPS Shooter →</div>
-      </div>
-    </a>
-
-    <!-- AI Pathfinding & BT -->
-    <a href="examples/ai-pathfinding/index.html" class="card" data-cat="ai">
-      <div class="card-header-icon">🧠</div>
-      <div class="card-content">
-        <div class="card-meta">
-          <span class="card-badge">AI & PATHFINDING</span>
-        </div>
-        <h2>AI Pathfinding & Behavior Tree</h2>
-        <p>Interactive A* NavMesh grid solver, obstacle wall painter, bot path navigation, and live behavior tree state execution monitor.</p>
-        <div class="card-footer">Open AI Studio →</div>
-      </div>
-    </a>
-
-    <!-- Sci-Fi 3D Explorer -->
-    <a href="examples/scifi-explorer/index.html" class="card" data-cat="3d ai">
-      <div class="card-header-icon">🚀</div>
-      <div class="card-content">
-        <div class="card-meta">
-          <span class="card-badge">3D ENVIRONMENT</span>
-        </div>
-        <h2>Sci-Fi 3D Environment Explorer</h2>
-        <p>Cyberpunk space station environment explorer featuring neon light pillars, hover drone physics, particle thrusters, and audio synth.</p>
-        <div class="card-footer">Explore Sci-Fi World →</div>
-      </div>
-    </a>
-
-    <!-- The Arrival Cinematic -->
-    <a href="examples/the-arrival/index.html" class="card" data-cat="3d">
-      <div class="card-header-icon">🎬</div>
-      <div class="card-content">
-        <div class="card-meta">
-          <span class="card-badge" style="background: rgba(125, 211, 252, 0.15); color: #7dd3fc; border-color: rgba(125, 211, 252, 0.3);">CINEMATIC & CUTSCENE</span>
-        </div>
-        <h2>The Arrival — Cinematic Short</h2>
-        <p>A fully choreographed sci-fi film rendered live by the Kairo engine: bloom post-processing, drifting starfield, 3D canvas text, camera choreography, dialogue subtitles and an awakening monolith.</p>
-        <div class="card-footer" style="color: #7dd3fc;">Watch The Arrival →</div>
-      </div>
-    </a>
-
-    <!-- Procedural Geometry Library -->
-    <a href="examples/geometry-showcase/index.html" class="card" data-cat="3d">
-      <div class="card-header-icon">🏔️</div>
-      <div class="card-content">
-        <div class="card-meta">
-          <span class="card-badge" style="background: rgba(74, 222, 128, 0.15); color: #4ade80; border-color: rgba(74, 222, 128, 0.3);">@KAIRO/GEOMETRY</span>
-        </div>
-        <h2>Procedural Geometry Library</h2>
-        <p>One-line terrain, instanced grass, trees, rocks, clouds and primitives from the new @kairo/geometry package — no more hand-written mesh math in every example.</p>
-        <div class="card-footer" style="color: #4ade80;">Explore Geometry Library →</div>
-      </div>
-    </a>
-
-    <!-- Neon Drift Car Game -->
-    <a href="examples/car-game/index.html" class="card featured" data-cat="3d physics">
-      <div class="card-header-icon" style="background: linear-gradient(135deg, rgba(34, 211, 238, 0.15), rgba(168, 85, 247, 0.2));">🏎️</div>
-      <div class="card-content">
-        <div class="card-meta">
-          <span class="card-badge" style="background: rgba(236, 72, 153, 0.2); color: #f472b6; border-color: rgba(236, 72, 153, 0.4);">SYNTHWAVE ARCADE RACER</span>
-          <span style="font-size: 11px; color: #a78bfa;">New — Cannon physics + Web Audio</span>
-        </div>
-        <h2>Neon Drift — Synthwave Car Game</h2>
-        <p>Stunning synthwave arcade racer built on the Kairo engine: physics-based drifting, nitro boost, skid trails, ring collecting, neon arena, speed-sensitive chase camera and a synthesized engine soundtrack.</p>
-        <div class="card-footer" style="color: #22d3ee;">
-          Play Neon Drift → 🏁
-        </div>
-      </div>
-    </a>
-
-    <!-- Neon Blitz Arcade Game -->
-    <a href="examples/neon-blitz/index.html" class="card featured" data-cat="3d physics">
-      <div class="card-header-icon" style="background: linear-gradient(135deg, rgba(34, 211, 238, 0.2), rgba(168, 85, 247, 0.25));">⚡</div>
-      <div class="card-content">
-        <div class="card-meta">
-          <span class="card-badge" style="background: rgba(34, 211, 238, 0.2); color: #22d3ee; border-color: rgba(34, 211, 238, 0.4);">NEW: ARENA ARCADE</span>
-          <span style="font-size: 11px; color: #a78bfa;">Physics + Neon FX</span>
-        </div>
-        <h2>⚡ Neon Blitz — Orb Runner</h2>
-        <p>Roll your glowing orb around a neon arena! Sprint to dash, collect cyan orbs for points, dodge spinning red spike hazards, and set a persistent high score.</p>
-        <div class="card-footer" style="color: #22d3ee;">Play Neon Blitz → 🕹️</div>
-      </div>
-    </a>
-
-    <!-- Cherry Blossoms -->
-    <a href="examples/cherry-blossoms/index.html" class="card" data-cat="3d">
-      <div class="card-header-icon">🌸</div>
-      <div class="card-content">
-        <div class="card-meta">
-          <span class="card-badge">ANIMATION & PARTICLES</span>
-        </div>
-        <h2>Cinematic Cherry Blossoms</h2>
-        <p>Cinematic animation demonstrating Kairo Engine's keyframe animation interpolation API and falling petal particle system.</p>
-        <div class="card-footer">View Cinematic Scene →</div>
-      </div>
-    </a>
-
-    <!-- High-Quality Render -->
-    <a href="examples/high-quality-render/index.html" class="card" data-cat="3d">
-      <div class="card-header-icon">✨</div>
-      <div class="card-content">
-        <div class="card-meta">
-          <span class="card-badge">PBR & GLTF</span>
-        </div>
-        <h2>High-Quality PBR Render</h2>
-        <p>Three.js rendering pipeline featuring true Physically Based Rendering, soft shadow mapping, and GLTF skeletal mesh animation.</p>
-        <div class="card-footer">View PBR Pipeline →</div>
-      </div>
-    </a>
-
-    <!-- GDP Explainer -->
-    <a href="examples/gdp-explainer/index.html" class="card" data-cat="ai">
-      <div class="card-header-icon">📊</div>
-      <div class="card-content">
-        <div class="card-meta">
-          <span class="card-badge">ARCHITECTURE & AUDIO</span>
-        </div>
-        <h2>GDP Engine Architecture Explainer</h2>
-        <p>Interactive visualizer explaining game engine architecture, frame cycles, and ECS memory layouts with audio narration.</p>
-        <div class="card-footer">View Architecture Explainer →</div>
-      </div>
-    </a>
-
-    <!-- Pure TS Fox Game -->
-    <a href="examples/fox-game/index.html" class="card" data-cat="3d physics">
-      <div class="card-header-icon">🌲</div>
-      <div class="card-content">
-        <div class="card-meta">
-          <span class="card-badge">PURE TYPESCRIPT</span>
-        </div>
-        <h2>Fox Adventure Game (Pure TS)</h2>
-        <p>Playable Third-Person controller platformer game engine implementation written entirely in TypeScript with Cannon physics.</p>
-        <div class="card-footer">Play Pure TS Fox →</div>
-      </div>
-    </a>
-
-    <!-- Starter API Easy Game -->
-    <a href="examples/easy-game/index.html" class="card" data-cat="physics">
-      <div class="card-header-icon">📦</div>
-      <div class="card-content">
-        <div class="card-meta">
-          <span class="card-badge">STARTER API</span>
-        </div>
-        <h2>Super Easy Starter API Demo</h2>
-        <p>Minimal physics scene showing how easily developers can construct 3D entities and rigidbodies using KairoApp API.</p>
-        <div class="card-footer">View Starter Demo →</div>
-      </div>
-    </a>
-
-    <!-- Go WASM Car Game -->
-    <a href="examples/go-car-game/index.html" class="card" data-cat="physics">
-      <div class="card-header-icon">🏎️</div>
-      <div class="card-content">
-        <div class="card-meta">
-          <span class="card-badge">GO WASM & GSAP</span>
-        </div>
-        <h2>Go Physics Car Game</h2>
-        <p>A playable car simulation running strictly on the newly compiled Golang WebAssembly physics backend with cinematic GSAP camera.</p>
-        <div class="card-footer">Play Go Car Demo →</div>
-      </div>
-    </a>
-  </div>
-
-  <footer>
-    <p>Kairo Engine Monorepo | Built with TypeScript, Golang, WebAssembly, WebGL & Three.js</p>
+    <p>Built with TypeScript, Three.js, Go, and WebAssembly.</p>
+    <div class="footer-links"><a href="#demos">Experiences</a><a href="https://github.com/Baba01hacker666/Kairo" target="_blank" rel="noreferrer">GitHub ↗</a><span>© <span id="year"></span> Kairo</span></div>
   </footer>
-
-  <script>
-    // GSAP Animations
-    document.addEventListener("DOMContentLoaded", () => {
-      // Setup elements for animation
-      gsap.set(["header .badge-pill", "header h1", "header p.subtitle", "header .stats-bar", ".filter-container", ".card"], { visibility: "visible" });
-      gsap.set("#cursor-glow", { xPercent: -50, yPercent: -50 });
-
-      const tl = gsap.timeline({ defaults: { ease: "power4.out" } });
-
-      // Hero animations
-      tl.fromTo("header .badge-pill", { y: -20, opacity: 0 }, { y: 0, opacity: 1, duration: 0.8, delay: 0.2 })
-        .fromTo("header h1", { y: 30, opacity: 0 }, { y: 0, opacity: 1, duration: 1 }, "-=0.6")
-        .fromTo("header p.subtitle", { y: 20, opacity: 0 }, { y: 0, opacity: 1, duration: 0.8 }, "-=0.8")
-        .fromTo("header .stats-bar", { scale: 0.95, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.8 }, "-=0.6")
-        .fromTo(".filter-container", { y: 20, opacity: 0 }, { y: 0, opacity: 1, duration: 0.8 }, "-=0.6")
-        .fromTo(".card", { y: 40, opacity: 0 }, { y: 0, opacity: 1, duration: 0.8, stagger: 0.05 }, "-=0.6");
-
-      // Background ambient glow animation
-      gsap.to(".bg-glow-1", {
-        scale: 1.1,
-        opacity: 0.8,
-        duration: 4,
-        yoyo: true,
-        repeat: -1,
-        ease: "sine.inOut"
-      });
-
-      // Interactive Cursor Glow
-      const cursorGlow = document.getElementById('cursor-glow');
-      let mouseX = window.innerWidth / 2;
-      let mouseY = window.innerHeight / 2;
-      
-      gsap.to(cursorGlow, { opacity: 1, duration: 2, delay: 1 });
-
-      window.addEventListener('mousemove', (e) => {
-        mouseX = e.clientX;
-        mouseY = e.clientY;
-        gsap.to(cursorGlow, {
-          x: mouseX,
-          y: mouseY,
-          duration: 0.6,
-          ease: "power2.out",
-          overwrite: "auto"
-        });
-      });
-    });
-
-    // Category Filtering Logic
-    const tabs = document.querySelectorAll('.filter-tab');
-    const cards = document.querySelectorAll('.card');
-
-    tabs.forEach(tab => {
-      tab.addEventListener('click', () => {
-        tabs.forEach(t => t.classList.remove('active'));
-        tab.classList.add('active');
-
-        const filter = tab.getAttribute('data-filter');
-
-        cards.forEach(card => {
-          if (filter === 'all') {
-            card.style.display = 'flex';
-          } else {
-            const cat = card.getAttribute('data-cat') || '';
-            if (cat.includes(filter)) {
-              card.style.display = 'flex';
-            } else {
-              card.style.display = 'none';
-            }
-          }
-        });
-      });
-    });
-  </script>
 </body>
 </html>

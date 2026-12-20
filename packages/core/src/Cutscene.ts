@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { KairoApp } from './KairoApp.ts';
-import { Vector3, Quaternion } from './Math.ts';
+import { Vector3, Quaternion } from '@kairo/math';
 
 export class CutsceneAbortError extends Error {
   constructor() {

@@ -1,4 +1,4 @@
-import { EventEmitter } from './EventSystem.ts';
+import { EventEmitter } from '@kairo/events';
 import { TextManager, SpeakerProfile, ParsedText } from './TextManager.ts';
 
 export interface DialogueChoice {

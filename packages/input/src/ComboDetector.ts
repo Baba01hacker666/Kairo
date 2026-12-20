@@ -1,4 +1,4 @@
-import { EventEmitter } from '../../core/src/EventSystem.ts';
+import { EventEmitter } from '../../events/src/EventSystem.ts';
 
 export interface InputCombo {
   /** Unique combo identifier (e.g. 'konami_code', 'double_tap_dash', 'uppercut'). */

@@ -163,7 +163,7 @@ export class AzureGrottoWorld {
       // Reservoir surface
       return 0.1;
     }
-    return Math.max(0, h);
+    return h;
   }
 
   public update(dt: number, timeSeconds: number) {

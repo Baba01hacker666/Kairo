@@ -24,7 +24,7 @@ export class AbyssalLeviathan {
   private surfaceTimer: number = 0;
 
   constructor(
-    scene: THREE.Scene,
+    scene: THREE.Object3D,
     sparkleParticles: ParticleSystem,
     splashParticles: ParticleSystem,
     audio: ForestAudio
@@ -82,10 +82,35 @@ export class AbyssalLeviathan {
     this.group.add(eye2);
   }
 
-  public takeDamage(damage: number, onDefeated: () => void) {
-    if (!this.isAlive || !this.isSurfaced) return;
+  public reset(): void {
+    this.hp = this.maxHp;
+    this.isAlive = true;
+    this.isSurfaced = false;
+    this.swimTimer = 0;
+    this.diveTimer = 0;
+    this.surfaceTimer = 0;
+    this.position.set(0, 0.4, 0);
+    this.group.position.copy(this.position);
+    this.group.visible = GameState.instance.currentLevel === 3;
+    this.crestMat.emissive.setHex(0x0284c7);
+  }
 
-    this.hp -= damage;
+  public syncWithSave(): void {
+    this.hp = GameState.instance.leviathanHp;
+    this.isAlive = !GameState.instance.leviathanDefeated && this.hp > 0;
+    this.isSurfaced = false;
+    this.swimTimer = 0;
+    this.diveTimer = 0;
+    this.position.set(0, 0.4, 0);
+    this.group.position.copy(this.position);
+    this.group.visible = this.isAlive && GameState.instance.currentLevel === 3;
+  }
+
+  public takeDamage(damage: number, onDefeated: () => void): boolean {
+    if (!this.isAlive || !this.isSurfaced || damage <= 0) return false;
+
+    this.hp = Math.max(0, this.hp - damage);
+    GameState.instance.setBossHealth('leviathan', this.hp);
     this.splashParticles.emitBurst(this.group.position, 'portal_swirl', 35);
     this.sparkleParticles.emitBurst(this.group.position, 'sparkle', 25);
     this.audio.playSound('push');
@@ -106,6 +131,7 @@ export class AbyssalLeviathan {
       this.audio.playSound('fanfare');
       onDefeated();
     }
+    return true;
   }
 
   public update(
@@ -118,6 +144,7 @@ export class AbyssalLeviathan {
       this.group.visible = this.isAlive && GameState.instance.currentLevel === 3;
       return;
     }
+    this.group.visible = true;
 
     this.swimTimer += dt;
     this.diveTimer += dt;
@@ -154,9 +181,10 @@ export class AbyssalLeviathan {
     // Geyser attack when surfaced near player
     if (this.isSurfaced) {
       const d = playerPos.distanceTo(this.group.position);
-      if (d < 3.2) {
-        onGeyserHit();
-      }
+      if (d < 3.2) onGeyserHit();
     }
+
+    // Public targeting position must match the rendered orbit for hit tests.
+    this.position.copy(this.group.position);
   }
 }

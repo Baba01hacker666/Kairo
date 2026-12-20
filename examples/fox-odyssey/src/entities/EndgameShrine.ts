@@ -11,14 +11,14 @@ export interface SprintRing {
 }
 
 export class EndgameShrineManager {
-  private scene: THREE.Scene;
+  private scene: THREE.Object3D;
   private sparkleParticles: ParticleSystem;
   private audio: ForestAudio;
 
   // Spirit Sprint Time Trial
   public sprintRings: SprintRing[] = [];
   public isSprintActive: boolean = false;
-  public sprintStartTime: number = 0;
+  public sprintElapsedSeconds: number = 0;
   public sprintRingsCollected: number = 0;
   public bestTimeSeconds: number = 0;
 
@@ -26,7 +26,7 @@ export class EndgameShrineManager {
   public skyState: 'noon' | 'sunset' | 'aurora' = 'noon';
   private timeTrialAltar: THREE.Group;
 
-  constructor(scene: THREE.Scene, sparkleParticles: ParticleSystem, audio: ForestAudio) {
+  constructor(scene: THREE.Object3D, sparkleParticles: ParticleSystem, audio: ForestAudio) {
     this.scene = scene;
     this.sparkleParticles = sparkleParticles;
     this.audio = audio;
@@ -104,15 +104,19 @@ export class EndgameShrineManager {
   }
 
   private loadBestTime() {
-    if (typeof localStorage !== 'undefined') {
-      const val = localStorage.getItem('kairo_fox_best_sprint_time');
-      if (val) this.bestTimeSeconds = parseFloat(val);
+    if (typeof localStorage === 'undefined') return;
+    try {
+      const value = localStorage.getItem('kairo_fox_best_sprint_time');
+      const seconds = value === null ? 0 : Number(value);
+      if (Number.isFinite(seconds) && seconds > 0) this.bestTimeSeconds = seconds;
+    } catch {
+      // Storage can be unavailable in private/embedded browsing contexts.
     }
   }
 
   public startSprint(onStart: () => void) {
     this.isSprintActive = true;
-    this.sprintStartTime = performance.now();
+    this.sprintElapsedSeconds = 0;
     this.sprintRingsCollected = 0;
     this.sprintRings.forEach(r => {
       r.passed = false;
@@ -136,10 +140,13 @@ export class EndgameShrineManager {
     const isLevelOne = GameState.instance.currentLevel === 1;
     this.timeTrialAltar.visible = isLevelOne;
 
-    if (this.isSprintActive && !isLevelOne) {
-      // Abort the trial if the fox leaves the grove mid-sprint
-      this.isSprintActive = false;
-      this.sprintRings.forEach(r => { r.mesh.visible = false; });
+    if (!isLevelOne) {
+      // Abort the trial if the fox leaves the grove mid-sprint. Return before
+      // animating or testing collisions so hidden realms do no gameplay work.
+      if (this.isSprintActive) {
+        this.isSprintActive = false;
+        this.sprintRings.forEach(r => { r.mesh.visible = false; });
+      }
       return;
     }
 
@@ -159,6 +166,9 @@ export class EndgameShrineManager {
       return;
     }
 
+    // Use simulation time so a hidden/paused tab never penalizes the player.
+    this.sprintElapsedSeconds += dt;
+
     // Spin active sprint rings
     this.sprintRings.forEach(ring => {
       if (ring.passed) return;
@@ -175,12 +185,16 @@ export class EndgameShrineManager {
 
         if (this.sprintRingsCollected >= this.sprintRings.length) {
           this.isSprintActive = false;
-          const elapsed = (performance.now() - this.sprintStartTime) * 0.001;
+          const elapsed = this.sprintElapsedSeconds;
           const isNewBest = this.bestTimeSeconds === 0 || elapsed < this.bestTimeSeconds;
           if (isNewBest) {
             this.bestTimeSeconds = elapsed;
             if (typeof localStorage !== 'undefined') {
-              localStorage.setItem('kairo_fox_best_sprint_time', elapsed.toFixed(2));
+              try {
+                localStorage.setItem('kairo_fox_best_sprint_time', elapsed.toFixed(2));
+              } catch {
+                // A storage failure must not prevent the finish callback.
+              }
             }
           }
           this.audio.playSound('fanfare');

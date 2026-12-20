@@ -19,7 +19,7 @@ export class AcornManager {
   private getTerrainHeight?: (x: number, z: number) => number;
 
   constructor(
-    scene: THREE.Scene,
+    scene: THREE.Object3D,
     sparkleParticles: ParticleSystem,
     audio: ForestAudio,
     getTerrainHeight?: (x: number, z: number) => number

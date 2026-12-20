@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { clone as cloneSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.js';
 
 // Extend window object for Go WASM Kairo API
 declare global {
@@ -36,10 +37,13 @@ const uiElement = document.getElementById('ui')!;
 const go = new window.Go();
 WebAssembly.instantiateStreaming(fetch((import.meta as any).env.BASE_URL + 'wasm/go-fox.wasm'), go.importObject).then((result) => {
   go.run(result.instance);
-  
   loadingElement.style.display = 'none';
   uiElement.style.display = 'block';
   initThreeJS();
+}).catch(error => {
+  console.error('Failed to start Go Fox:', error);
+  loadingElement.textContent = `Go Fox could not start: ${error.message}`;
+  loadingElement.style.display = 'block';
 });
 
 // Scene setup
@@ -55,27 +59,34 @@ const objectMap = new Map<number, THREE.Object3D>();
 
 function initThreeJS() {
   scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(0x87ceeb, 10, 50);
+  scene.background = new THREE.Color(0x87ceeb);
+  scene.fog = new THREE.Fog(0x87ceeb, 18, 65);
 
-  camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 100);
-  camera.position.set(0, 3, -6);
+  camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 100);
+  // Go spawns trees at radius >= 5. Keep the initial boom inside that clearing
+  // so a trunk cannot spawn between the lens and the player.
+  camera.position.set(3, 3.2, 3);
 
-  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
   const isMobileDevice = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
   const maxPixelRatio = isMobileDevice ? 1.5 : 2;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, maxPixelRatio));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   document.body.appendChild(renderer.domElement);
 
   controls = new OrbitControls(camera, renderer.domElement);
+  controls.target.set(0, 0.8, 0);
   controls.enableDamping = true;
   controls.enablePan = false;
-  controls.minDistance = 4;
-  controls.maxDistance = 15;
+  controls.minDistance = 2.8;
+  controls.maxDistance = 12;
   controls.maxPolarAngle = Math.PI / 2 - 0.05;
+  controls.update();
 
   // Lighting
   scene.add(new THREE.AmbientLight(0xffffff, 1.2));
@@ -106,17 +117,6 @@ function initThreeJS() {
   const trunkGeo = new THREE.CylinderGeometry(0.2, 0.2, 1);
   const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c4033 });
 
-  const treePrefab = new THREE.Group();
-  const leaves = new THREE.Mesh(treeGeo, treeMat);
-  leaves.position.y = 2;
-  leaves.castShadow = true;
-  leaves.receiveShadow = true;
-  const trunk = new THREE.Mesh(trunkGeo, trunkMat);
-  trunk.position.y = 0.5;
-  trunk.castShadow = true;
-  trunk.receiveShadow = true;
-  treePrefab.add(leaves, trunk);
-
   const treeEntities: GoEntity[] = JSON.parse(window.kairo.getEntities()).filter((ent: GoEntity) => ent.type === 'tree');
   const leafInstances = new THREE.InstancedMesh(treeGeo, treeMat, treeEntities.length);
   const trunkInstances = new THREE.InstancedMesh(trunkGeo, trunkMat, treeEntities.length);
@@ -139,49 +139,47 @@ function initThreeJS() {
   scene.add(leafInstances, trunkInstances);
 
   const gltfLoader = new GLTFLoader();
-
-  // Load Fox Template
-  let foxTemplate: THREE.Group | null = null;
-  gltfLoader.load((import.meta as any).env.BASE_URL + 'models/Fox.glb', (gltf) => {
-    foxTemplate = gltf.scene;
-    foxTemplate.scale.set(0.02, 0.02, 0.02);
-    foxTemplate.traverse((child) => { if ((child as THREE.Mesh).isMesh) { child.castShadow = true; child.receiveShadow = true; } });
-    
-    // We will attach animations to the player instance later when spawning
-    // We save the animations array to attach it to the mixer later
-    (foxTemplate as any).animations = gltf.animations;
+  const baseUrl = (import.meta as any).env.BASE_URL;
+  Promise.all([
+    gltfLoader.loadAsync(baseUrl + 'models/Fox.glb'),
+    gltfLoader.loadAsync(baseUrl + 'models/Avocado.glb')
+  ]).then(([foxGltf, avocadoGltf]) => {
+    const foxTemplate = foxGltf.scene;
+    foxTemplate.scale.setScalar(0.022);
+    foxTemplate.traverse(child => {
+      if ((child as THREE.Mesh).isMesh) {
+        child.castShadow = true;
+        child.receiveShadow = true;
+      }
+    });
+    const avocadoTemplate = avocadoGltf.scene;
+    avocadoTemplate.scale.setScalar(10);
+    avocadoTemplate.traverse(child => {
+      if ((child as THREE.Mesh).isMesh) {
+        child.castShadow = true;
+        child.receiveShadow = true;
+      }
+    });
+    spawnEntitiesFromGo(foxTemplate, foxGltf.animations, avocadoTemplate);
+    startGameLoop();
+  }).catch(error => {
+    console.error('Failed to load Go Fox models:', error);
+    loadingElement.textContent = `Go Fox models could not load: ${error.message}`;
+    loadingElement.style.display = 'block';
   });
-
-  // Load Avocado Template
-  let avocadoTemplate: THREE.Group | null = null;
-  gltfLoader.load((import.meta as any).env.BASE_URL + 'models/Avocado.glb', (gltf) => {
-    avocadoTemplate = gltf.scene;
-    avocadoTemplate.scale.set(10, 10, 10);
-    avocadoTemplate.traverse((child) => { if ((child as THREE.Mesh).isMesh) { child.castShadow = true; child.receiveShadow = true; } });
-  });
-
-  // Spawn entities based on Go state
-  // We check periodically until templates load
-  const checkTemplates = setInterval(() => {
-    if (foxTemplate && avocadoTemplate) {
-      clearInterval(checkTemplates);
-      spawnEntitiesFromGo(foxTemplate, treePrefab, avocadoTemplate);
-      startGameLoop();
-    }
-  }, 100);
 }
 
-function spawnEntitiesFromGo(foxTemplate: THREE.Group, _treeTemplate: THREE.Group, avocadoTemplate: THREE.Group) {
+function spawnEntitiesFromGo(foxTemplate: THREE.Group, animations: THREE.AnimationClip[], avocadoTemplate: THREE.Group) {
   const entities: GoEntity[] = JSON.parse(window.kairo.getEntities());
   
   for (const ent of entities) {
     let obj: THREE.Object3D;
     
     if (ent.type === 'player') {
-      obj = foxTemplate.clone();
-      // Setup animations
+      // Object3D.clone() shares a SkinnedMesh's original skeleton. SkeletonUtils
+      // clones the bone hierarchy and rebinds it to the cloned mesh.
+      obj = cloneSkeleton(foxTemplate);
       mixer = new THREE.AnimationMixer(obj);
-      const animations = (foxTemplate as any).animations;
       idleAction = mixer.clipAction(animations[0]);
       walkAction = mixer.clipAction(animations[1]);
       runAction = mixer.clipAction(animations[2]);
@@ -264,6 +262,8 @@ function startGameLoop() {
   let currentEntities: GoEntity[] = previousEntities.map((ent) => ({ ...ent }));
   const previousById = new Map<number, GoEntity>();
   const currentById = new Map<number, GoEntity>();
+  const idealTarget = new THREE.Vector3();
+  const targetDiff = new THREE.Vector3();
 
   function readInputDirection() {
     const cameraDirection = new THREE.Vector3();
@@ -340,8 +340,8 @@ function startGameLoop() {
       } else if (idleAction) fadeToAction(idleAction, 0.2);
       mixer.update(frameDelta);
 
-      const idealTarget = new THREE.Vector3(playerObj.position.x, playerObj.position.y + 1.5, playerObj.position.z);
-      const targetDiff = idealTarget.clone().sub(controls.target);
+      idealTarget.set(playerObj.position.x, playerObj.position.y + 0.8, playerObj.position.z);
+      targetDiff.copy(idealTarget).sub(controls.target);
       controls.target.copy(idealTarget);
       camera.position.add(targetDiff);
     }

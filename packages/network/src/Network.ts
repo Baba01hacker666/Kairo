@@ -3,7 +3,7 @@
  * Client Prediction, Entity State Interpolation, RPC, WebSocket Transport & Snapshot Reconciliation
  */
 
-import { Vector3 } from '../../core/src/Math.ts';
+import { Vector3 } from '../../math/src/Math.ts';
 
 export interface NetworkPacket {
   type: 'state' | 'rpc' | 'connect' | 'disconnect' | 'ping' | 'pong';

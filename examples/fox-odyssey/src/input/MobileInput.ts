@@ -87,12 +87,22 @@ export class MobileInput {
         if (onUp) onUp();
       };
 
-      el.addEventListener('pointerdown', handleDown);
-      el.addEventListener('pointerup', handleUp);
-      el.addEventListener('pointercancel', handleUp);
-      el.addEventListener('touchstart', handleDown, { passive: false });
-      el.addEventListener('touchend', handleUp, { passive: false });
-      el.addEventListener('touchcancel', handleUp, { passive: false });
+      if (typeof window.PointerEvent !== 'undefined') {
+        // Pointer Events already support multi-touch. Listening to both pointer
+        // and touch events here used to trigger two jumps/pounces per tap.
+        el.addEventListener('pointerdown', (e: PointerEvent) => {
+          el.setPointerCapture?.(e.pointerId);
+          handleDown(e);
+        });
+        el.addEventListener('pointerup', handleUp);
+        el.addEventListener('pointercancel', handleUp);
+      } else {
+        el.addEventListener('touchstart', handleDown, { passive: false });
+        el.addEventListener('touchend', handleUp, { passive: false });
+        el.addEventListener('touchcancel', handleUp, { passive: false });
+        el.addEventListener('mousedown', handleDown);
+        el.addEventListener('mouseup', handleUp);
+      }
     };
 
     bindButton(mobileJumpBtn, () => this.triggerJump());
@@ -225,11 +235,7 @@ export class MobileInput {
     });
 
     window.addEventListener('pointercancel', () => resetJoystick());
-    window.addEventListener('blur', () => {
-      resetJoystick();
-      this.cameraTouchId = null;
-      this.keys = {};
-    });
+    window.addEventListener('blur', () => this.reset());
 
     // Reset touch tracking on screen rotation & window resize
     const handleLayoutChange = () => {
@@ -306,6 +312,26 @@ export class MobileInput {
       const px = Math.cos(angle) * clampedDist;
       const py = Math.sin(angle) * clampedDist;
       this.joystickKnob.style.transform = `translate(calc(-50% + ${px}px), calc(-50% + ${py}px))`;
+    }
+  }
+
+  /** Clear every held input when focus or visibility changes. */
+  public reset(): void {
+    this.keys = {};
+    this.moveVector.x = 0;
+    this.moveVector.y = 0;
+    this._outVector.x = 0;
+    this._outVector.y = 0;
+    this.isPouncing = false;
+    this.activeTouchId = null;
+    this.isPointerTracking = false;
+    this.cameraTouchId = null;
+    this.isMouseDraggingCamera = false;
+    this.lookDelta.x = 0;
+    this.lookDelta.y = 0;
+    this.zoomDelta = 0;
+    if (this.joystickKnob) {
+      this.joystickKnob.style.transform = 'translate(-50%, -50%)';
     }
   }
 

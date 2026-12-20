@@ -1,3 +1,10 @@
+import * as THREE from 'three';
+import EditorWorker from 'monaco-editor/esm/vs/editor/editor.worker?worker';
+import TsWorker from 'monaco-editor/esm/vs/language/typescript/ts.worker?worker';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { CameraController } from '../packages/renderer/src/Camera.ts';
+import { ScreenRecorder } from '../packages/tools/src/ScreenRecorder.ts';
+
 /**
  * Kairo Engine Studio - Main Editor Application Script
  * 2D/3D Dual Engine Studio + Playable "Stickman Quest & Runner" Game with Fullscreen Mobile Touch Support.
@@ -108,9 +115,14 @@ const gameState = {
 // Keyboard & Mobile Touch Action Controls for Game
 const keys = {};
 const touchControls = { left: false, right: false, jump: false };
+const touchCapable = navigator.maxTouchPoints > 0 || window.matchMedia('(pointer: coarse)').matches;
 
 window.addEventListener('keydown', (e) => { keys[e.code] = true; });
 window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+window.addEventListener('blur', () => {
+  Object.keys(keys).forEach(key => { keys[key] = false; });
+  touchControls.left = touchControls.right = touchControls.jump = false;
+});
 
 // Global Mouse Screen Tracking
 let mouseScreenPos = { x: 400, y: 300 };
@@ -124,6 +136,8 @@ window.addEventListener('mousemove', (e) => {
 
 // --- THREE.JS 3D VIEWPORT & CAMERA NAVIGATION ---
 let container, canvas3D, scene, camera, renderer;
+let cameraController = null;
+let viewportResizeObserver = null;
 let canvas2D, ctx2D;
 let threeObjectsMap = new Map();
 
@@ -158,43 +172,68 @@ function initViewport() {
 
   // 1. Three.js 3D Scene Setup
   scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x0a0c0f);
-  scene.fog = new THREE.FogExp2(0x0a0c0f, 0.015);
+  scene.background = new THREE.Color(0x111a2e);
+  scene.fog = new THREE.Fog(0x111a2e, 18, 48);
 
   // 2. Camera Setup
   const aspect = container.clientWidth / container.clientHeight;
   camera = new THREE.PerspectiveCamera(50, aspect, 0.1, 1000);
   updateCameraTransform();
+  cameraController = new CameraController(camera);
+  cameraController.enabled = false; // The orbit controls own the camera until video playback.
 
   // 3. Renderer Setup
   renderer = new THREE.WebGLRenderer({ canvas: canvas3D, antialias: true, alpha: false });
-  renderer.setSize(container.clientWidth, container.clientHeight);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setSize(container.clientWidth, container.clientHeight);
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
 
   // 4. Grid Floor at Y = 0
-  const gridHelper = new THREE.GridHelper(30, 30, 0x6366f1, 0x232938);
-  gridHelper.position.y = 0;
+  const gridHelper = new THREE.GridHelper(30, 30, 0x818cf8, 0x334155);
+  gridHelper.position.y = 0.012;
+  gridHelper.material.transparent = true;
+  gridHelper.material.opacity = 0.42;
   scene.add(gridHelper);
 
+  const ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(120, 120),
+    new THREE.MeshStandardMaterial({ color: 0x0b1220, roughness: 1, metalness: 0 })
+  );
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.y = -0.22;
+  ground.receiveShadow = true;
+  scene.add(ground);
+
   // 5. Studio Lighting
-  const ambientLight = new THREE.AmbientLight(0xffffff, 0.8);
+  const ambientLight = new THREE.HemisphereLight(0xbfdbfe, 0x1e293b, 1.35);
   scene.add(ambientLight);
 
-  const sunLight = new THREE.DirectionalLight(0xfffaed, 1.5);
+  const sunLight = new THREE.DirectionalLight(0xfffaed, 2.2);
   sunLight.position.set(5, 12, 6);
   sunLight.castShadow = true;
   sunLight.shadow.mapSize.width = 2048;
   sunLight.shadow.mapSize.height = 2048;
+  sunLight.shadow.camera.left = -18;
+  sunLight.shadow.camera.right = 18;
+  sunLight.shadow.camera.top = 12;
+  sunLight.shadow.camera.bottom = -12;
+  sunLight.shadow.camera.near = 1;
+  sunLight.shadow.camera.far = 40;
+  sunLight.shadow.normalBias = 0.025;
   scene.add(sunLight);
 
   const keyLight = new THREE.PointLight(0x06b6d4, 3.0, 15);
   keyLight.position.set(-3, 3.5, 4);
   scene.add(keyLight);
 
-  // Handle Resize
+  // Handle window and panel/drawer resizes (the latter do not emit window resize).
   window.addEventListener('resize', onWindowResize);
+  viewportResizeObserver = new ResizeObserver(onWindowResize);
+  viewportResizeObserver.observe(container);
 
   // Advanced Orbit, Pan & Zoom Camera Controls
   setupAdvancedCameraControls();
@@ -223,10 +262,20 @@ function updateCameraTransform() {
   camera.lookAt(camTarget);
 }
 
+function syncOrbitFromCamera() {
+  if (!camera || !cameraController) return;
+  camTarget.copy(cameraController.target);
+  const offset = camera.position.clone().sub(camTarget);
+  camRadius = Math.max(1.5, offset.length());
+  camTheta = Math.atan2(offset.x, offset.z);
+  camPhi = Math.acos(THREE.MathUtils.clamp(offset.y / camRadius, -1, 1));
+}
+
 function onWindowResize() {
   if (!container) return;
   const width = container.clientWidth;
   const height = container.clientHeight;
+  if (width <= 0 || height <= 0) return;
 
   if (renderer && camera) {
     camera.aspect = width / height;
@@ -321,12 +370,20 @@ function setupMobileTouchListeners() {
 
   const bindTouch = (el, action) => {
     if (!el) return;
-    const start = (e) => { e.preventDefault(); touchControls[action] = true; };
-    const end = (e) => { e.preventDefault(); touchControls[action] = false; };
-    el.addEventListener('touchstart', start);
-    el.addEventListener('touchend', end);
-    el.addEventListener('mousedown', start);
-    el.addEventListener('mouseup', end);
+    const start = (e) => {
+      e.preventDefault();
+      touchControls[action] = true;
+      el.setPointerCapture?.(e.pointerId);
+    };
+    const end = (e) => {
+      e.preventDefault();
+      touchControls[action] = false;
+      if (el.hasPointerCapture?.(e.pointerId)) el.releasePointerCapture(e.pointerId);
+    };
+    el.addEventListener('pointerdown', start);
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+    el.addEventListener('lostpointercapture', () => { touchControls[action] = false; });
   };
 
   bindTouch(btnLeft, 'left');
@@ -534,7 +591,7 @@ function setupDropdownMenus() {
 
     logConsole(`[Sketchfab] Streaming 3D model from ${url}...`, 'info');
 
-    const loader = new THREE.GLTFLoader();
+    const loader = new GLTFLoader();
     loader.load(
       targetUrl,
       (gltf) => {
@@ -859,14 +916,25 @@ function buildPlayableGameLevel() {
   gameState.hazards = [];
 
   // Ground Track
-  createEntity('Game Track Floor', 'game_floor', { x: 0, y: -0.1, z: 0 }, { x: 36, y: 0.2, z: 6 }, 0x151923, false);
+  createEntity('Game Track Floor', 'game_floor', { x: 0, y: -0.1, z: 0 }, { x: 36, y: 0.2, z: 6 }, 0x1e293b, false);
+  const floor = threeObjectsMap.get('game_floor');
+  floor.material.roughness = 0.88;
+  floor.material.metalness = 0.05;
 
   // Build Player 3D Character
   build3DCharacter();
   gameSceneObjects.playerGroup = threeObjectsMap.get('stickman_root');
   if (gameSceneObjects.playerGroup) {
-    gameSceneObjects.playerGroup.position.set(gameState.playerX, 2.3, 0);
+    // The pelvis owns the character's 2.3 m standing height; the root owns
+    // world placement/jump offset only. Applying both here double-transforms it.
+    gameSceneObjects.playerGroup.position.set(gameState.playerX, 0, 0);
   }
+
+  camTarget.set(gameState.playerX, 1.45, 0);
+  camRadius = 8.5;
+  camTheta = 0.16;
+  camPhi = 1.25;
+  updateCameraTransform();
 
   // Spawn Collectible Glowing Cyan Coins along track
   const coinMat = new THREE.MeshStandardMaterial({ color: 0x06b6d4, emissive: 0x06b6d4, emissiveIntensity: 0.9, roughness: 0.1 });
@@ -905,13 +973,39 @@ function buildPlayableGameLevel() {
   const gameUi = document.getElementById('game-ui-overlay');
   const touchUi = document.getElementById('mobile-touch-overlay');
   if (gameUi) gameUi.style.display = 'flex';
-  if (touchUi) touchUi.style.display = 'flex';
+  if (touchUi) touchUi.style.display = touchCapable ? 'flex' : 'none';
+}
+
+function disposeSceneObject(root) {
+  const geometries = new Set();
+  const materials = new Set();
+  const textures = new Set();
+  root.traverse(object => {
+    if (object.geometry) geometries.add(object.geometry);
+    if (object.material) {
+      const list = Array.isArray(object.material) ? object.material : [object.material];
+      list.forEach(material => {
+        materials.add(material);
+        Object.values(material).forEach(value => { if (value?.isTexture) textures.add(value); });
+      });
+    }
+  });
+  textures.forEach(texture => texture.dispose());
+  materials.forEach(material => material.dispose());
+  geometries.forEach(geometry => geometry.dispose());
+  root.removeFromParent();
 }
 
 function loadDemoScene(type) {
   state.demoType = type;
-  threeObjectsMap.forEach(obj => scene.remove(obj));
+  studioVideoPlaying = false;
+  if (cameraController) cameraController.enabled = false;
+  threeObjectsMap.forEach(obj => disposeSceneObject(obj));
   threeObjectsMap.clear();
+  stickmanBones.rootGroup = null;
+  gameSceneObjects.playerGroup = null;
+  gameSceneObjects.coinsMeshGroup = [];
+  gameSceneObjects.hazardsMeshGroup = [];
   state.entities = [];
   state.selectedEntityId = null;
 
@@ -1039,8 +1133,9 @@ function redoState() {
 
 function restoreEditorState(data) {
   try {
-    threeObjectsMap.forEach((mesh) => scene.remove(mesh));
+    threeObjectsMap.forEach((mesh) => disposeSceneObject(mesh));
     threeObjectsMap.clear();
+    stickmanBones.rootGroup = null;
     state.entities = [];
 
     data.entities.forEach(ent => {
@@ -1272,6 +1367,7 @@ function bindEditorEvents() {
       document.querySelectorAll('.tab-content').forEach(content => {
         content.style.display = content.id === targetId ? 'block' : 'none';
       });
+      if (targetId === 'tab-code-editor') void initCodeEditor();
     };
   });
 
@@ -1460,7 +1556,7 @@ function updatePlayableGameTick(dt) {
   // Update Player 3D Mesh Position & Animation Clip
   if (gameSceneObjects.playerGroup) {
     gameSceneObjects.playerGroup.position.x = gameState.playerX;
-    gameSceneObjects.playerGroup.position.y = 2.3 + gameState.playerY;
+    gameSceneObjects.playerGroup.position.y = gameState.playerY;
 
     if (!gameState.isGrounded) {
       state.stickmanAnimState = 'jump';
@@ -1513,8 +1609,10 @@ function updatePlayableGameTick(dt) {
   if (healthBarEl) healthBarEl.style.width = `${Math.max(0, gameState.health)}%`;
   if (gameOverEl) gameOverEl.style.display = gameState.isGameOver ? 'flex' : 'none';
 
-  // Smooth Camera Follow Player in Game Mode
-  camTarget.x += (gameState.playerX - camTarget.x) * 0.1;
+  // Smooth, frame-rate-independent camera follow in game mode.
+  const follow = 1 - Math.exp(-8 * dt);
+  camTarget.x += (gameState.playerX - camTarget.x) * follow;
+  camTarget.y += (1.45 + gameState.playerY * 0.35 - camTarget.y) * follow;
   updateCameraTransform();
 }
 
@@ -1532,7 +1630,11 @@ function animate(now) {
   frameCount++; fpsTimer += dt;
   if (fpsTimer >= 1.0) {
     const statFps = document.getElementById('stat-fps');
+    const statDrawCalls = document.getElementById('stat-dc');
+    const statTriangles = document.getElementById('stat-tris');
     if (statFps) statFps.innerText = frameCount;
+    if (statDrawCalls && renderer) statDrawCalls.innerText = renderer.info.render.calls.toLocaleString();
+    if (statTriangles && renderer) statTriangles.innerText = renderer.info.render.triangles.toLocaleString();
     frameCount = 0; fpsTimer -= 1.0;
   }
 
@@ -1587,7 +1689,7 @@ function animate(now) {
       lLeg = 0.7; rLeg = 0.7; lShin = 1.0; rShin = 1.0;
     }
 
-    stickmanBones.pelvis.position.y = (state.demoType === 'game' ? 2.3 + gameState.playerY : 2.3 + rootY + state.ikTargetHeight);
+    stickmanBones.pelvis.position.y = (state.demoType === 'game' ? 2.3 : 2.3 + rootY + state.ikTargetHeight);
     stickmanBones.pelvis.rotation.x = flipAngle;
     stickmanBones.torso.rotation.x = torsoAngle;
 
@@ -1647,6 +1749,25 @@ function animate(now) {
     }
   }
 
+  if (studioVideoPlaying && cameraController) {
+    studioVideoTime += dt;
+    const timecode = document.getElementById('video-timecode');
+    if (timecode) {
+      const hours = Math.floor(studioVideoTime / 3600).toString().padStart(2, '0');
+      const minutes = Math.floor(studioVideoTime / 60 % 60).toString().padStart(2, '0');
+      const seconds = Math.floor(studioVideoTime % 60).toString().padStart(2, '0');
+      const milliseconds = Math.floor((studioVideoTime % 1) * 1000).toString().padStart(3, '0');
+      timecode.textContent = `${hours}:${minutes}:${seconds}.${milliseconds}`;
+    }
+    if (cameraController.isShotActive) {
+      cameraController.enabled = true;
+      cameraController.update(dt);
+    } else if (cameraController.enabled) {
+      cameraController.enabled = false;
+      syncOrbitFromCamera();
+    }
+  }
+
   if (renderer && scene && camera) {
     renderer.render(scene, camera);
   }
@@ -1655,6 +1776,7 @@ function animate(now) {
 // Video Editor Event Binding & Timecode Update
 let studioVideoTime = 0;
 let studioVideoPlaying = false;
+let studioRecorder = null;
 
 function bindVideoEditorEvents() {
   const btnPlay = document.getElementById('video-btn-play');
@@ -1671,6 +1793,7 @@ function bindVideoEditorEvents() {
   if (btnPlay) {
     btnPlay.addEventListener('click', () => {
       studioVideoPlaying = true;
+      if (cameraController?.isShotActive) cameraController.enabled = true;
       logConsole('[Video Editor] Video Timeline Playback Started.');
     });
   }
@@ -1678,6 +1801,8 @@ function bindVideoEditorEvents() {
   if (btnPause) {
     btnPause.addEventListener('click', () => {
       studioVideoPlaying = false;
+      if (cameraController) cameraController.enabled = false;
+      syncOrbitFromCamera();
       logConsole('[Video Editor] Video Timeline Paused.');
     });
   }
@@ -1687,7 +1812,15 @@ function bindVideoEditorEvents() {
       studioVideoTime = 0;
       studioVideoPlaying = false;
       if (timecodeEl) timecodeEl.innerText = '00:00:00.000';
-      if (cameraController) cameraController.cutTo(new THREE.Vector3(0, 4, 10), new THREE.Vector3(0, 2.3, 0));
+      camTarget.set(gameState.playerX, 1.45, 0);
+      camRadius = 8.5;
+      camTheta = 0.16;
+      camPhi = 1.25;
+      updateCameraTransform();
+      if (cameraController) {
+        cameraController.enabled = false;
+        cameraController.cutTo(camera.position, camTarget);
+      }
       logConsole('[Video Editor] Seeked Playhead to 0.00s.');
     });
   }
@@ -1706,7 +1839,10 @@ function bindVideoEditorEvents() {
   if (btnAddShot) {
     btnAddShot.addEventListener('click', () => {
       if (cameraController) {
-        cameraController.orbitShot(new THREE.Vector3(0, 2.3, 0), 9.0, 1.2, 5.0);
+        const target = new THREE.Vector3(camTarget.x, 1.5, camTarget.z);
+        cameraController.orbitShot(target, Math.max(6, camRadius), 1.2, 5.0);
+        cameraController.enabled = true;
+        studioVideoPlaying = true;
         logConsole('[Video Editor] Added 360° Orbital Camera Shot clip.');
       }
     });
@@ -1720,9 +1856,40 @@ function bindVideoEditorEvents() {
   }
 
   if (btnExport) {
-    btnExport.addEventListener('click', () => {
-      logConsole('[Video Editor] Exporting Multi-Track WebM Video file...');
-      alert('🎬 Video Timeline exported successfully as kairo-video-edit.webm!');
+    btnExport.addEventListener('click', async () => {
+      if (studioRecorder) return;
+      const sourceCanvas = canvas3D.style.display === 'none' ? canvas2D : canvas3D;
+      const recorder = new ScreenRecorder(sourceCanvas);
+      if (!recorder.startRecording(30)) {
+        recorder.dispose();
+        logConsole('[Video Editor] Export unavailable: this browser cannot record the viewport canvas.', 'error');
+        return;
+      }
+
+      studioRecorder = recorder;
+      btnExport.disabled = true;
+      btnExport.textContent = 'Recording 5s…';
+      studioVideoTime = 0;
+      studioVideoPlaying = true;
+      const target = new THREE.Vector3(camTarget.x, 1.5, camTarget.z);
+      cameraController?.orbitShot(target, Math.max(6, camRadius), 1.2, 5.0);
+      if (cameraController) cameraController.enabled = true;
+      logConsole('[Video Editor] Recording a real 5-second WebM viewport clip…');
+
+      await new Promise(resolve => setTimeout(resolve, 5000));
+      const blob = await recorder.stopRecording('kairo-studio-export.webm');
+      recorder.dispose();
+      studioRecorder = null;
+      studioVideoPlaying = false;
+      if (cameraController) cameraController.enabled = false;
+      syncOrbitFromCamera();
+      btnExport.disabled = false;
+      btnExport.textContent = 'Export WebM';
+      if (blob?.size) {
+        logConsole(`[Video Editor] Exported kairo-studio-export.webm (${Math.ceil(blob.size / 1024)} KB).`, 'success');
+      } else {
+        logConsole('[Video Editor] Export failed: the recorder returned no video data.', 'error');
+      }
     });
   }
 }
@@ -2094,84 +2261,70 @@ function initShaderGraphStudio() {
   }
 }
 
+// Lazy, fully local code editor. Monaco and its workers are not part of the
+// initial Studio render path; a plain editor remains usable if workers fail.
+let codeEditorPromise = null;
+function initCodeEditor() {
+  if (codeEditorPromise) return codeEditorPromise;
+  codeEditorPromise = (async () => {
+    const container = document.getElementById('monaco-editor-container');
+    if (!container) return;
+    const initialCode = "EasyScript.createBehavior({\n  onStart() {\n    this.spin(1.5);\n    this.changeColor('#38bdf8');\n  },\n  onUpdate(dt) {\n    // Frame update loop\n  }\n});";
+    const textarea = document.createElement('textarea');
+    textarea.value = initialCode;
+    textarea.spellcheck = false;
+    textarea.setAttribute('aria-label', 'EasyScript code editor');
+    textarea.style.cssText = 'width:100%;height:100%;min-height:160px;resize:vertical;background:#0b1120;color:#dbeafe;border:1px solid #263449;border-radius:6px;padding:12px;font:12px/1.6 Consolas,monospace;tab-size:2;user-select:text;';
+    container.replaceChildren(textarea);
+    window.kairoCodeEditor = {
+      getValue: () => textarea.value,
+      setValue: value => { textarea.value = value; }
+    };
+
+    try {
+      window.MonacoEnvironment = {
+        getWorker(_workerId, label) {
+          return label === 'javascript' || label === 'typescript' ? new TsWorker() : new EditorWorker();
+        }
+      };
+      const monaco = await import('monaco-editor');
+      const value = textarea.value;
+      container.replaceChildren();
+      monaco.languages.typescript.javascriptDefaults.addExtraLib(`
+        declare namespace EasyScript { function createBehavior(config: any): void; }
+        interface BehaviorContext {
+          spin(speed?: number): void; bob(amount?: number, speed?: number): void;
+          move(dx: number, dy: number, dz: number): void; jump(force?: number): void;
+          changeColor(hex: string): void; playSound(name: string): void;
+          sparkle(count?: number): void; loadModel(url: string): void;
+        }
+      `, 'kairo-easyscript.d.ts');
+      window.kairoCodeEditor = monaco.editor.create(container, {
+        value,
+        language: 'javascript',
+        theme: 'vs-dark',
+        minimap: { enabled: false },
+        automaticLayout: true,
+        fontSize: 12,
+        lineNumbersMinChars: 3,
+        scrollBeyondLastLine: false,
+        padding: { top: 10, bottom: 10 }
+      });
+      logConsole('[Code Editor] Local Monaco editor ready.');
+    } catch (error) {
+      logConsole(`[Code Editor] Local text editor active; Monaco worker unavailable: ${error.message}`, 'warn');
+    }
+  })();
+  return codeEditorPromise;
+}
+
 // Dom Ready Initialization
 window.addEventListener('DOMContentLoaded', () => {
   initViewport();
   bindEditorEvents();
+  document.getElementById('btn-play-again')?.addEventListener('click', () => loadDemoScene('game'));
   bindVideoEditorEvents();
   initShaderGraphStudio();
-
-  // Initialize Monaco Editor
-  if (window.require) {
-    require.config({ paths: { 'vs': 'https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.38.0/min/vs' }});
-    require(['vs/editor/editor.main'], function() {
-      // Define Kairo EasyScript IntelliSense
-      const easyScriptTypeDefs = `
-        declare namespace EasyScript {
-          function createBehavior(config: {
-            onStart?: () => void;
-            onUpdate?: (dt: number) => void;
-          }): void;
-        }
-        
-        interface BehaviorContext {
-          // Video & Camera Cinematic
-          createVideoTimeline(durationSeconds: number): void;
-          addCameraShot(time: number, duration: number, type: 'orbit' | 'pan' | 'dolly' | 'crane', config?: any): void;
-          addVideoOverlay(time: number, duration: number, url: string, maskConfig?: any): void;
-          addVideoText(time: number, duration: number, text: string): void;
-          addVideoTransition(time: number, duration: number, type: 'wipeLeft' | 'wipeRight' | 'circleWipe' | 'glitch'): void;
-          addVideoColorGrading(time: number, duration: number, preset: 'cinematicWarm' | 'cyberpunkNeon' | 'noir' | 'vintage'): void;
-          playVideoTimeline(): void;
-          
-          // Automatic Motions
-          spin(speed?: number): void;
-          bob(amount?: number, speed?: number): void;
-          patrol(distance?: number, speed?: number): void;
-          pulse(minScale?: number, maxScale?: number, speed?: number): void;
-          stop(): void;
-
-          // Physics & Movement
-          move(dx: number, dy: number, dz: number): void;
-          moveForward(distance: number): void;
-          jump(force?: number): void;
-          chase(targetPos: any, speed: number, dt: number): void;
-          
-          // Effects
-          changeColor(hex: string): void;
-          randomColor(): void;
-          playSound(name: string): void;
-          sparkle(count?: number): void;
-          explode(count?: number): void;
-          dustBurst(count?: number): void;
-          teleportEffect(): void;
-
-          // Asset Loaders
-          loadModel(url: string): void;
-          loadBlenderModel(url: string): void;
-          streamSketchfab(uid: string): void;
-        }
-
-        // Make 'this' context strongly typed inside EasyScript lifecycle hooks
-        declare module "EasyScript" {
-          export interface BehaviorConfig {
-            onStart(this: BehaviorContext): void;
-            onUpdate(this: BehaviorContext, dt: number): void;
-          }
-        }
-      `;
-      
-      monaco.languages.typescript.javascriptDefaults.addExtraLib(easyScriptTypeDefs, 'kairo-easyscript.d.ts');
-
-      window.kairoCodeEditor = monaco.editor.create(document.getElementById('monaco-editor-container'), {
-        value: "EasyScript.createBehavior({\n  onStart() {\n    // Autocomplete is ready! Try typing: this.\n    this.spin(1.5);\n    this.changeColor('#38bdf8');\n  },\n  onUpdate(dt) {\n    // Frame update loop\n  }\n});",
-        language: 'javascript',
-        theme: 'vs-dark',
-        minimap: { enabled: false },
-        automaticLayout: true
-      });
-    });
-  }
 
   const btnSaveScript = document.getElementById('btn-save-script');
   if (btnSaveScript) {

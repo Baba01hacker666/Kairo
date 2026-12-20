@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Vector3 } from '../../core/src/Math.ts';
+import { Vector3 } from '../../math/src/Math.ts';
 
 export interface CameraShakeConfig {
   intensity: number;
@@ -50,6 +50,7 @@ export class CameraController {
   private _dir: THREE.Vector3 = new THREE.Vector3();
   private _raycaster: THREE.Raycaster = new THREE.Raycaster();
   private _hits: THREE.Intersection[] = [];
+  private _visibleObstacles: THREE.Object3D[] = [];
   private _shotFromPos: THREE.Vector3 = new THREE.Vector3();
   private _shotToPos: THREE.Vector3 = new THREE.Vector3();
   private _shotTargetPos: THREE.Vector3 = new THREE.Vector3();
@@ -71,6 +72,10 @@ export class CameraController {
 
   public zoom(deltaDistance: number): void {
     this.distance = Math.max(this.minDistance, Math.min(this.maxDistance, this.distance + deltaDistance));
+  }
+
+  public get isShotActive(): boolean {
+    return this.activeShot !== null;
   }
 
   public shake(config: CameraShakeConfig): void {
@@ -151,6 +156,63 @@ export class CameraController {
     this.lerpSpeed = lerpSpeed;
   }
 
+  private isVisibleInHierarchy(object: THREE.Object3D): boolean {
+    let current: THREE.Object3D | null = object;
+    while (current) {
+      if (!current.visible) return false;
+      current = current.parent;
+    }
+    return true;
+  }
+
+  /** Camera collision is geometric: sprites, particles and helpers must not
+   * intercept the boom (Three also requires a camera to raycast sprites). */
+  private collectVisibleMeshes(object: THREE.Object3D, output: THREE.Object3D[]): void {
+    if (!object.visible) return;
+    if ((object as THREE.Mesh).isMesh) output.push(object);
+    for (const child of object.children) this.collectVisibleMeshes(child, output);
+  }
+
+  /**
+   * Shorten a camera boom before it crosses visible level geometry.
+   * Returns true when a collision changed the desired position. All scratch
+   * objects are reused, making this safe for a per-frame follow camera.
+   */
+  public resolveCollision(
+    target: THREE.Vector3,
+    desired: THREE.Vector3,
+    sceneObstacles: THREE.Object3D[],
+    minDistance: number = this.minDistance
+  ): boolean {
+    if (!this.enableCollisionAvoidance || sceneObstacles.length === 0) return false;
+    const distance = target.distanceTo(desired);
+    if (distance <= minDistance) return false;
+
+    this._visibleObstacles.length = 0;
+    for (const obstacle of sceneObstacles) {
+      if (this.isVisibleInHierarchy(obstacle)) this.collectVisibleMeshes(obstacle, this._visibleObstacles);
+    }
+    if (this._visibleObstacles.length === 0) return false;
+
+    this._dir.copy(desired).sub(target).normalize();
+    this._raycaster.camera = this.camera;
+    this._raycaster.set(target, this._dir);
+    this._raycaster.near = 0.1;
+    this._raycaster.far = distance;
+    this._hits.length = 0;
+    this._raycaster.intersectObjects(this._visibleObstacles, false, this._hits);
+
+    for (const hit of this._hits) {
+      if (!this.isVisibleInHierarchy(hit.object)) continue;
+      const hitDistance = Math.max(minDistance, hit.distance - 0.3);
+      if (hitDistance < distance) {
+        desired.copy(target).addScaledVector(this._dir, hitDistance);
+        return true;
+      }
+    }
+    return false;
+  }
+
   public update(dt: number, sceneObstacles: THREE.Object3D[] = []): void {
     if (!this.enabled) return;
 
@@ -214,22 +276,8 @@ export class CameraController {
     
     this._desiredPos.set(idealX, idealY, idealZ);
 
-    // Collision avoidance raycast against environment obstacles
-    if (this.enableCollisionAvoidance && sceneObstacles.length > 0) {
-      this._dir.copy(this._desiredPos).sub(this.currentTarget).normalize();
-      this._raycaster.set(this.currentTarget, this._dir);
-      this._raycaster.near = 0.1;
-      this._raycaster.far = this.distance;
-
-      this._hits.length = 0;
-      this._raycaster.intersectObjects(sceneObstacles, true, this._hits);
-      if (this._hits.length > 0) {
-        const hitDist = this._hits[0].distance - 0.3;
-        if (hitDist < this.distance) {
-          this._desiredPos.copy(this.currentTarget).addScaledVector(this._dir, Math.max(this.minDistance, hitDist));
-        }
-      }
-    }
+    // Collision avoidance raycast against visible environment obstacles.
+    this.resolveCollision(this.currentTarget, this._desiredPos, sceneObstacles);
 
     // Smooth camera position interpolation
     this.currentPosition.lerp(this._desiredPos, lerpFactor);

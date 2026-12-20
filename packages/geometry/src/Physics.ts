@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Collider, ColliderType } from '@kairo/physics';
-import { Vector3 } from '../../core/src/Math.ts';
+import { Vector3 } from '../../math/src/Math.ts';
 
 /**
  * @kairo/geometry — Collider derivation.

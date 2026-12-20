@@ -1,5 +1,5 @@
-import { Vector3, Quaternion, Matrix4 } from './Math.ts';
-import { EventEmitter } from './EventSystem.ts';
+import { Vector3, Quaternion, Matrix4 } from '@kairo/math';
+import { EventEmitter } from '@kairo/events';
 import { Serializer } from './Serializer.ts';
 
 export interface SceneNodeSerialized {

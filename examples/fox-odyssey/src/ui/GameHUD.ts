@@ -8,6 +8,25 @@ export interface ObjectiveItem {
   isCompleted: boolean;
 }
 
+function icon(name: string): string {
+  return `<svg class="ui-icon" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+}
+
+const emojiIcons: Record<string, string> = {
+  '🦊': 'fox', '🦉': 'owl', '❤️': 'heart', '💖': 'heart', '💔': 'heart',
+  '🌲': 'tree', '🌰': 'acorn', '📸': 'camera', '📷': 'camera',
+  '🔊': 'sound', '🔇': 'mute', '🔔': 'bell', '⚡': 'bolt', '🐾': 'paw',
+  '💾': 'save', '✨': 'sparkles', '🌟': 'star', '🏆': 'star',
+  '💧': 'droplet', '💎': 'crystal', '❄️': 'crystal', '🗑️': 'trash',
+  '🔒': 'lock', '🚫': 'lock'
+};
+
+function setIcon(element: HTMLElement, value: string): void {
+  const name = emojiIcons[value];
+  if (name) element.innerHTML = icon(name);
+  else element.textContent = value;
+}
+
 export class GameHUD {
   // Start Screen Elements
   private startScreenEl = document.getElementById('start-screen')!;
@@ -25,6 +44,7 @@ export class GameHUD {
   private questChapterTagEl = document.getElementById('quest-chapter-tag')!;
   private questTextEl = document.getElementById('quest-text')!;
   private questObjectivesListEl = document.getElementById('quest-objectives-list')!;
+  private questPanelEl = document.getElementById('quest-panel') as HTMLDetailsElement;
   private spiritRankBadgeEl = document.getElementById('spirit-rank-badge')!;
   private actionToastEl = document.getElementById('action-toast')!;
   private toastIconEl = document.getElementById('toast-icon')!;
@@ -45,7 +65,8 @@ export class GameHUD {
   private npcTextEl = document.getElementById('npc-text')!;
   private dialogueCloseBtnEl = document.getElementById('dialogue-close-btn')!;
 
-  private toastTimeout: any = null;
+  private toastTimeout: ReturnType<typeof setTimeout> | null = null;
+  private lastStaminaPercent = -1;
   private quests?: QuestSystem;
   private dialogue?: DialogueSystem;
 
@@ -58,6 +79,15 @@ export class GameHUD {
   ) {
     this.quests = quests;
     this.dialogue = dialogue;
+
+    // Keep the full quest visible on desktop; conserve mobile game-view space.
+    if (typeof window.matchMedia === 'function') {
+      const compact = window.matchMedia('(max-width: 768px)');
+      const syncQuestDisclosure = () => { this.questPanelEl.open = !compact.matches; };
+      compact.addEventListener('change', syncQuestDisclosure);
+      syncQuestDisclosure();
+    }
+
     this.checkSavedGame();
 
     // Start Screen New Game
@@ -88,7 +118,9 @@ export class GameHUD {
     // Sound Button
     this.soundBtnEl.addEventListener('click', () => {
       const enabled = GameState.instance.toggleSound();
-      this.soundBtnEl.innerText = enabled ? '🔊' : '🔇';
+      setIcon(this.soundBtnEl, enabled ? '🔊' : '🔇');
+      this.soundBtnEl.setAttribute('aria-pressed', String(enabled));
+      this.soundBtnEl.setAttribute('aria-label', enabled ? 'Mute sound' : 'Enable sound');
       this.showToast(enabled ? 'Audio Enabled' : 'Audio Muted', enabled ? '🔊' : '🔇');
     });
 
@@ -203,13 +235,14 @@ export class GameHUD {
 
   public updateRealm(level: number) {
     if (this.realmPillEl) {
-      const names: Record<number, string> = {
-        1: '🌲 Ancient Grove',
-        2: '💎 Crystal Peaks',
-        3: '💧 Azure Grotto',
-        4: '🌑 Eclipse Citadel'
+      const realms: Record<number, { label: string; icon: string }> = {
+        1: { label: 'Ancient Grove', icon: 'tree' },
+        2: { label: 'Crystal Peaks', icon: 'crystal' },
+        3: { label: 'Azure Grotto', icon: 'droplet' },
+        4: { label: 'Eclipse Citadel', icon: 'crystal' }
       };
-      this.realmPillEl.innerText = names[level] || '🌲 Ancient Grove';
+      const realm = realms[level] || realms[1];
+      this.realmPillEl.innerHTML = `${icon(realm.icon)}<span>${realm.label}</span>`;
     }
   }
 
@@ -250,23 +283,29 @@ export class GameHUD {
     }
 
     if (this.questObjectivesListEl) {
-      this.questObjectivesListEl.innerHTML = objectives
-        .map(
-          obj => `
-        <div class="quest-obj-row ${obj.isCompleted ? 'completed' : ''}">
-          <span class="obj-checkbox ${obj.isCompleted ? 'checked' : ''}">
-            ${obj.isCompleted ? '✓' : ''}
-          </span>
-          <span class="obj-text">${obj.text}</span>
-        </div>
-      `
-        )
-        .join('');
+      const fragment = document.createDocumentFragment();
+      objectives.forEach(objective => {
+        const row = document.createElement('div');
+        row.className = `quest-obj-row${objective.isCompleted ? ' completed' : ''}`;
+
+        const checkbox = document.createElement('span');
+        checkbox.className = `obj-checkbox${objective.isCompleted ? ' checked' : ''}`;
+        checkbox.textContent = objective.isCompleted ? '✓' : '';
+        checkbox.setAttribute('aria-hidden', 'true');
+
+        const text = document.createElement('span');
+        text.className = 'obj-text';
+        text.textContent = objective.text;
+
+        row.append(checkbox, text);
+        fragment.appendChild(row);
+      });
+      this.questObjectivesListEl.replaceChildren(fragment);
     }
   }
 
   public showToast(text: string, icon = '✨') {
-    this.toastIconEl.innerText = icon;
+    setIcon(this.toastIconEl, icon);
     this.toastTextEl.innerText = text;
     this.actionToastEl.classList.add('show');
 
@@ -278,7 +317,7 @@ export class GameHUD {
 
   public showDialogue(speaker: string, avatar: string, text: string) {
     this.npcNameEl.innerText = speaker;
-    this.npcAvatarEl.innerText = avatar;
+    setIcon(this.npcAvatarEl, avatar);
     this.npcTextEl.innerText = text;
     this.dialogueBoxEl.classList.add('active');
   }
@@ -301,9 +340,13 @@ export class GameHUD {
   }
 
   public updateStamina(stamina: number, maxStamina: number) {
-    if (this.staminaFillEl) {
-      this.staminaFillEl.style.width = `${(stamina / maxStamina) * 100}%`;
-    }
+    if (!this.staminaFillEl || !Number.isFinite(stamina) || !Number.isFinite(maxStamina) || maxStamina <= 0) return;
+    const percent = Math.max(0, Math.min(100, (stamina / maxStamina) * 100));
+    // Avoid a style/layout write every frame while stamina is full or unchanged.
+    if (Math.abs(percent - this.lastStaminaPercent) < 0.25) return;
+    this.lastStaminaPercent = percent;
+    this.staminaFillEl.style.width = `${percent.toFixed(2)}%`;
+    this.staminaFillEl.parentElement?.setAttribute('aria-valuenow', String(Math.round(percent)));
   }
 
   public showVictoryModal() {

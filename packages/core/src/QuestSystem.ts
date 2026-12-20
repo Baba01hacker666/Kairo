@@ -1,4 +1,4 @@
-import { EventEmitter } from './EventSystem.ts';
+import { EventEmitter } from '@kairo/events';
 
 export type QuestStatus = 'locked' | 'active' | 'completed' | 'failed';
 

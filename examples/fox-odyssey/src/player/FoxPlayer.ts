@@ -5,10 +5,15 @@ import { ParticleSystem } from '@kairo/renderer';
 import { GameState } from '../state.ts';
 import { ForestAudio } from '../audio/ForestAudio.ts';
 
+/** Fresh-game spawn: outside the shrine dais, with a clear view of the great tree. */
+export const FOX_SPAWN: readonly [number, number, number] = [6, 1, 18];
+
 export class FoxPlayer {
-  public position: THREE.Vector3 = new THREE.Vector3(0, 0.5, 8);
+  public position: THREE.Vector3 = new THREE.Vector3(...FOX_SPAWN);
   public velocity: THREE.Vector3 = new THREE.Vector3(0, 0, 0);
-  public rotationY: number = Math.PI; // Face forward into grove on spawn
+  // Opening three-quarter hero pose; the first movement input turns the Fox
+  // toward the camera-relative travel direction.
+  public rotationY: number = 0.35;
   public isGrounded: boolean = true;
   public airJumpsLeft: number = 1;
   public isPouncing: boolean = false;
@@ -25,8 +30,13 @@ export class FoxPlayer {
   public jumpForce: number = 11.5;
 
   private barkTimer: number = 0;
+  private footstepTimer: number = 0;
+  private pounceCooldown: number = 0;
+  private spiritCallCooldown: number = 0;
   private auraRing: THREE.Mesh;
   private auraMaterial: THREE.MeshBasicMaterial;
+  private contactShadow: THREE.Mesh;
+  private contactShadowMaterial: THREE.MeshBasicMaterial;
 
   private dustParticles: ParticleSystem;
   private sparkleParticles: ParticleSystem;
@@ -40,6 +50,35 @@ export class FoxPlayer {
     this.container = new THREE.Group();
     this.container.position.copy(this.position);
     scene.add(this.container);
+
+    // A terrain-bound contact shadow keeps the fox grounded on mobile, where
+    // dynamic shadow maps are disabled, and softens landings on desktop.
+    const shadowCanvas = document.createElement('canvas');
+    shadowCanvas.width = 128;
+    shadowCanvas.height = 128;
+    const shadowContext = shadowCanvas.getContext('2d')!;
+    const gradient = shadowContext.createRadialGradient(64, 64, 4, 64, 64, 62);
+    gradient.addColorStop(0, 'rgba(0, 0, 0, 0.72)');
+    gradient.addColorStop(0.45, 'rgba(0, 0, 0, 0.38)');
+    gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    shadowContext.fillStyle = gradient;
+    shadowContext.fillRect(0, 0, 128, 128);
+    const shadowTexture = new THREE.CanvasTexture(shadowCanvas);
+    this.contactShadowMaterial = new THREE.MeshBasicMaterial({
+      map: shadowTexture,
+      transparent: true,
+      opacity: 0.55,
+      depthWrite: false,
+      toneMapped: false
+    });
+    this.contactShadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.9, 1.9),
+      this.contactShadowMaterial
+    );
+    this.contactShadow.rotation.x = -Math.PI / 2;
+    this.contactShadow.position.set(this.position.x, 0.035, this.position.z);
+    this.contactShadow.renderOrder = 2;
+    scene.add(this.contactShadow);
 
     // 1. Stylized Procedural Fallback Mesh
     this.fallbackGroup = this.createFallbackFox();
@@ -112,8 +151,8 @@ export class FoxPlayer {
           const model = gltf.scene;
           model.scale.set(0.022, 0.022, 0.022);
           model.rotation.y = 0; // Model faces forward (+Z in local coords)
-          model.traverse((child: any) => {
-            if (child.isMesh) {
+          model.traverse(child => {
+            if (child instanceof THREE.Mesh) {
               child.castShadow = true;
               child.receiveShadow = true;
             }
@@ -144,6 +183,9 @@ export class FoxPlayer {
     tryLoad(0);
   }
 
+  public get pounceCooldownRemaining(): number { return this.pounceCooldown; }
+  public get spiritCallCooldownRemaining(): number { return this.spiritCallCooldown; }
+
   public jump(): boolean {
     const isGolden = GameState.instance.isGoldenForm;
     const force = isGolden ? this.jumpForce * 1.25 : this.jumpForce;
@@ -167,19 +209,18 @@ export class FoxPlayer {
 
   public pounce(): boolean {
     const state = GameState.instance;
-    if (state.isGoldenForm || state.stamina > 5) {
-      this.isPouncing = true;
-      if (!state.isGoldenForm) {
-        state.stamina = Math.max(0, state.stamina - 10);
-      }
-      this.audio.playSound('push');
-      this.dustParticles.emitBurst(this.position, 'dust_footstep', 20);
-      return true;
-    }
-    return false;
+    if (this.pounceCooldown > 0 || (!state.isGoldenForm && state.stamina <= 5)) return false;
+    this.pounceCooldown = 0.45;
+    this.isPouncing = true;
+    if (!state.isGoldenForm) state.stamina = Math.max(0, state.stamina - 10);
+    this.audio.playSound('push');
+    this.dustParticles.emitBurst(this.position, 'dust_footstep', 20);
+    return true;
   }
 
   public spiritBark(): boolean {
+    if (this.spiritCallCooldown > 0) return false;
+    this.spiritCallCooldown = 1.25;
     this.barkTimer = 1.0;
     this.audio.playSound('fanfare');
     this.sparkleParticles.emitBurst(
@@ -217,11 +258,15 @@ export class FoxPlayer {
 
   public setGoldenAura() {
     if (this.loadedModel) {
-      this.loadedModel.traverse((c: any) => {
-        if (c.isMesh && c.material) {
-          c.material.emissive = new THREE.Color(0xf59e0b);
-          c.material.emissiveIntensity = 1.2;
-        }
+      this.loadedModel.traverse(child => {
+        if (!(child instanceof THREE.Mesh)) return;
+        const materials = Array.isArray(child.material) ? child.material : [child.material];
+        materials.forEach(material => {
+          if (material instanceof THREE.MeshStandardMaterial) {
+            material.emissive.setHex(0xf59e0b);
+            material.emissiveIntensity = 1.2;
+          }
+        });
       });
     }
     this.auraMaterial.color.setHex(0xfde047);
@@ -236,6 +281,8 @@ export class FoxPlayer {
   ) {
     const state = GameState.instance;
     const isGolden = state.isGoldenForm;
+    this.pounceCooldown = Math.max(0, this.pounceCooldown - dt);
+    this.spiritCallCooldown = Math.max(0, this.spiritCallCooldown - dt);
 
     // Invulnerability flashing feedback
     if (this.invulnerabilityTimer > 0) {
@@ -285,10 +332,17 @@ export class FoxPlayer {
         this.animStateMachine.setState(this.isPouncing ? 'Run' : 'Walk');
       }
 
-      if (this.isGrounded && Math.random() < 0.35) {
-        this.dustParticles.emitBurst(this.position, isGolden ? 'sparkle' : 'dust_footstep', 2);
+      if (this.isGrounded) {
+        this.footstepTimer -= dt;
+        if (this.footstepTimer <= 0) {
+          this.dustParticles.emitBurst(this.position, isGolden ? 'sparkle' : 'dust_footstep', 2);
+          this.footstepTimer = this.isPouncing ? 0.07 : 0.14;
+        }
+      } else {
+        this.footstepTimer = 0;
       }
     } else {
+      this.footstepTimer = 0;
       // Snappy deceleration so the fox stops immediately when input ceases
       this.velocity.x *= Math.exp(-22 * dt);
       this.velocity.z *= Math.exp(-22 * dt);
@@ -306,6 +360,14 @@ export class FoxPlayer {
     this.position.y += this.velocity.y * dt;
     this.position.z += this.velocity.z * dt;
 
+    // Clamp first so terrain collision and the contact shadow sample the same
+    // final X/Z position, including at the world boundary.
+    const dist = Math.hypot(this.position.x, this.position.z);
+    if (dist > 72) {
+      this.position.x = (this.position.x / dist) * 72;
+      this.position.z = (this.position.z / dist) * 72;
+    }
+
     // Terrain Collision
     const surfaceY = getTerrainHeight(this.position.x, this.position.z);
     if (this.position.y <= surfaceY + 0.1) {
@@ -317,15 +379,14 @@ export class FoxPlayer {
       this.isGrounded = false;
     }
 
-    // World Clamp
-    const dist = Math.hypot(this.position.x, this.position.z);
-    if (dist > 72) {
-      this.position.x = (this.position.x / dist) * 72;
-      this.position.z = (this.position.z / dist) * 72;
-    }
-
     this.container.position.copy(this.position);
     this.container.rotation.y = this.rotationY;
+
+    const heightAboveGround = Math.max(0, this.position.y - surfaceY);
+    const shadowScale = 1 + Math.min(1.1, heightAboveGround * 0.12);
+    this.contactShadow.position.set(this.position.x, surfaceY + 0.035, this.position.z);
+    this.contactShadow.scale.set(shadowScale, shadowScale, 1);
+    this.contactShadowMaterial.opacity = 0.55 * Math.max(0.12, 1 - heightAboveGround / 7);
 
     // Spirit Wave Animation
     if (this.barkTimer > 0) {

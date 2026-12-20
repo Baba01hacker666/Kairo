@@ -1,4 +1,4 @@
-import { EventEmitter } from '../../core/src/EventSystem.ts';
+import { EventEmitter } from '../../events/src/EventSystem.ts';
 
 export interface StateConfig<TContext = any, TState extends string = string> {
   /** Lifecycle hook invoked when entering this state. */

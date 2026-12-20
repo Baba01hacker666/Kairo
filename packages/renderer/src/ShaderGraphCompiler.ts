@@ -1,5 +1,5 @@
 import { CustomShaderMaterial, UniformDefinition } from './ShaderMaterial.ts';
-import { Color } from '../../core/src/Math.ts';
+import { Color } from '../../math/src/Math.ts';
 
 export type ShaderNodeType =
   | 'input_time'

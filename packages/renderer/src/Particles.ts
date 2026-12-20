@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Vector3, Color } from '../../core/src/Math.ts';
+import { Vector3, Color } from '../../math/src/Math.ts';
 
 export interface Particle {
   position: THREE.Vector3;
@@ -47,14 +47,18 @@ export class ParticleSystem {
   constructor(maxParticles: number = 1000, color: number = 0xffffff) {
     this.maxParticles = maxParticles;
 
-    const geo = new THREE.SphereGeometry(0.1, 8, 8);
+    // Twenty triangles per particle instead of a UV sphere's ~112: roughly
+    // 82% fewer triangles, with a deliberate faceted look at small sizes.
+    const geo = new THREE.IcosahedronGeometry(0.1, 0);
     const mat = new THREE.MeshStandardMaterial({
       color,
       emissive: color,
       emissiveIntensity: 0.8,
       roughness: 0.2,
+      flatShading: true,
       transparent: true,
-      opacity: 0.9
+      opacity: 0.9,
+      depthWrite: false
     });
 
     this.mesh = new THREE.InstancedMesh(geo, mat, maxParticles);
@@ -64,6 +68,8 @@ export class ParticleSystem {
     // would frustum-cull the whole system once the emitter origin leaves
     // the view. Disable culling since instances are repositioned per frame.
     this.mesh.frustumCulled = false;
+    this.mesh.castShadow = false;
+    this.mesh.receiveShadow = false;
 
     // Per-instance color buffer so emitBurst colors actually show up
     this.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(maxParticles * 3), 3);
@@ -259,5 +265,20 @@ export class ParticleSystem {
         this.instanceColorDirty = false;
       }
     }
+  }
+
+  public clear(): void {
+    this.activeCount = 0;
+    this.mesh.count = 0;
+    this.instanceColorDirty = false;
+  }
+
+  public dispose(): void {
+    this.clear();
+    this.mesh.dispose();
+    this.mesh.geometry.dispose();
+    const materials = Array.isArray(this.mesh.material) ? this.mesh.material : [this.mesh.material];
+    materials.forEach(material => material.dispose());
+    this.mesh.removeFromParent();
   }
 }
