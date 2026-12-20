@@ -13,7 +13,7 @@ export declare class DuckManager {
     private sparkleParticles;
     private _followTarget;
     private _lookTarget;
-    constructor(scene: THREE.Scene, sparkleParticles: ParticleSystem);
+    constructor(scene: THREE.Object3D, sparkleParticles: ParticleSystem);
     checkBarkCall(playerPos: THREE.Vector3, onDuckFollow: () => void): void;
     /** Restore following state from the save so recruited ducks follow on Continue. */
     syncWithSave(): void;

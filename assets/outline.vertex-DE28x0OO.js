@@ -1,0 +1,1 @@
+export{_r as outlineVertexShaderWGSL}from"./babylon-DISM9-Yp.js";

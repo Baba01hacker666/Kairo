@@ -1,0 +1,1 @@
+export{tU as bonesVertex}from"./babylon-DISM9-Yp.js";

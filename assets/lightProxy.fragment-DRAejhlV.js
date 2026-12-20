@@ -1,0 +1,1 @@
+export{jT as lightProxyPixelShaderWGSL}from"./babylon-DISM9-Yp.js";

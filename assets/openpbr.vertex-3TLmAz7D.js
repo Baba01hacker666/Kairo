@@ -1,0 +1,1 @@
+export{SC as openpbrVertexShader}from"./babylon-DISM9-Yp.js";

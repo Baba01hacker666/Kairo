@@ -1,0 +1,1 @@
+export{FC as pbrPixelShaderWGSL}from"./babylon-DISM9-Yp.js";

@@ -1,0 +1,1 @@
+export{Kw as lightVxUboDeclarationWGSL}from"./babylon-DISM9-Yp.js";

@@ -1,4 +1,4 @@
-import { Vector2 } from '../../core/src/Math.js';
+import { Vector2 } from '../../math/src/Math.js';
 import { ComboDetector, InputCombo } from './ComboDetector.js';
 export declare enum MouseButton {
     Left = 0,

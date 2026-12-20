@@ -1,0 +1,1 @@
+export{Mr as geometryPixelShader}from"./babylon-DISM9-Yp.js";

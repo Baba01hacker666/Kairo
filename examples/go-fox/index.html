@@ -4,101 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Hybrid Go/Three.js Game</title>
-  <style>
-    body {
-      margin: 0;
-      overflow: hidden;
-      background-color: #87ceeb; /* Sky blue */
-      font-family: 'Inter', sans-serif;
-    }
-    #ui {
-      position: absolute;
-      top: 20px;
-      left: 20px;
-      color: white;
-      text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
-      pointer-events: none;
-    }
-    h1 { margin: 0 0 10px 0; font-size: 24px; }
-    p { margin: 5px 0; font-size: 16px; }
-    
-    #loading {
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%);
-      color: white;
-      font-size: 24px;
-      background: rgba(0,0,0,0.7);
-      padding: 20px;
-      border-radius: 10px;
-    }
-
-    .controls-hint {
-      position: absolute;
-      bottom: 20px;
-      left: 20px;
-      color: white;
-      background: rgba(0,0,0,0.5);
-      padding: 15px;
-      border-radius: 8px;
-      backdrop-filter: blur(5px);
-    }
-    
-    /* Mobile Controls */
-    #joystick-zone {
-      position: absolute;
-      bottom: 20px;
-      left: 20px;
-      width: 120px;
-      height: 120px;
-      background: rgba(255, 255, 255, 0.2);
-      border-radius: 50%;
-      border: 2px solid rgba(255, 255, 255, 0.5);
-      touch-action: none;
-      display: none;
-    }
-    #joystick-knob {
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      width: 50px;
-      height: 50px;
-      background: rgba(255, 255, 255, 0.6);
-      border-radius: 50%;
-      transform: translate(-50%, -50%);
-      pointer-events: none;
-    }
-    #sprint-btn {
-      position: absolute;
-      bottom: 30px;
-      right: 30px;
-      width: 80px;
-      height: 80px;
-      background: rgba(255, 255, 255, 0.3);
-      border: 2px solid rgba(255, 255, 255, 0.6);
-      border-radius: 50%;
-      color: white;
-      font-weight: bold;
-      font-size: 16px;
-      touch-action: none;
-      display: none;
-      user-select: none;
-    }
-    #sprint-btn:active {
-      background: rgba(255, 255, 255, 0.6);
-    }
-    
-    @media (hover: none) and (pointer: coarse) {
-      .controls-hint { display: none; }
-      #joystick-zone { display: block; }
-      #sprint-btn { display: flex; align-items: center; justify-content: center; }
-    }
-  </style>
-  <script type="module" src="../../wasm/wasm_exec.js"></script>
-  <script type="module" crossorigin src="../../assets/gofox-BEnMZ1U5.js"></script>
-  <link rel="modulepreload" crossorigin href="../../assets/modulepreload-polyfill-Dezn_h7o.js">
-  <link rel="modulepreload" crossorigin href="../../assets/three-xidUv4B3.js">
+  <style>body{background-color:#87ceeb;margin:0;font-family:Inter,sans-serif;overflow:hidden}#ui{color:#fff;text-shadow:2px 2px 4px #00000080;pointer-events:none;position:absolute;top:20px;left:20px}h1{margin:0 0 10px;font-size:24px}p{margin:5px 0;font-size:16px}#loading{color:#fff;background:#000000b3;border-radius:10px;padding:20px;font-size:24px;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%)}.controls-hint{color:#fff;-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);background:#00000080;border-radius:8px;padding:15px;position:absolute;bottom:20px;left:20px}#joystick-zone{touch-action:none;background:#fff3;border:2px solid #ffffff80;border-radius:50%;width:120px;height:120px;display:none;position:absolute;bottom:20px;left:20px}#joystick-knob{pointer-events:none;background:#fff9;border-radius:50%;width:50px;height:50px;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%)}#sprint-btn{color:#fff;touch-action:none;-webkit-user-select:none;user-select:none;background:#ffffff4d;border:2px solid #fff9;border-radius:50%;width:80px;height:80px;font-size:16px;font-weight:700;display:none;position:absolute;bottom:30px;right:30px}#sprint-btn:active{background:#fff9}@media (hover:none) and (pointer:coarse){.controls-hint{display:none}#joystick-zone{display:block}#sprint-btn{justify-content:center;align-items:center;display:flex}}</style>
+  <script src="../../wasm/wasm_exec.js"></script>
+  <script type="module" crossorigin src="../../assets/gofox-BYhIFe_t.js"></script>
+  <link rel="modulepreload" crossorigin href="../../assets/modulepreload-polyfill-BonPLR5H.js">
+  <link rel="modulepreload" crossorigin href="../../assets/three-BwDUXvwL.js">
 </head>
 <body>
   <div id="loading">Loading WASM Physics Engine...</div>

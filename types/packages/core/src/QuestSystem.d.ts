@@ -1,4 +1,4 @@
-import { EventEmitter } from './EventSystem.js';
+import { EventEmitter } from '../../events/src/index.js';
 export type QuestStatus = 'locked' | 'active' | 'completed' | 'failed';
 export interface QuestObjectiveDef {
     /** Unique objective id within the quest. */

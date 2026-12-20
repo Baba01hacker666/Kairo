@@ -13,12 +13,12 @@ export declare class EndgameShrineManager {
     private audio;
     sprintRings: SprintRing[];
     isSprintActive: boolean;
-    sprintStartTime: number;
+    sprintElapsedSeconds: number;
     sprintRingsCollected: number;
     bestTimeSeconds: number;
     skyState: 'noon' | 'sunset' | 'aurora';
     private timeTrialAltar;
-    constructor(scene: THREE.Scene, sparkleParticles: ParticleSystem, audio: ForestAudio);
+    constructor(scene: THREE.Object3D, sparkleParticles: ParticleSystem, audio: ForestAudio);
     private initAltarMesh;
     private initSprintRings;
     private loadBestTime;

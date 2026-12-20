@@ -1,0 +1,1 @@
+export{tf as colorVertexShaderWGSL}from"./babylon-DISM9-Yp.js";

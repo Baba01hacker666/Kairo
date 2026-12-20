@@ -1,0 +1,1 @@
+export{TE as clipPlaneVertexDeclarationWGSL}from"./babylon-DISM9-Yp.js";

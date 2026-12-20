@@ -1,0 +1,1 @@
+export{Dr as boundingBoxRendererVertexShader}from"./babylon-DISM9-Yp.js";

@@ -1,0 +1,1 @@
+export{Qt as conf,$t as language}from"./vendor-CIbsMjNB.js";

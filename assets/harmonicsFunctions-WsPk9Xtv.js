@@ -1,0 +1,1 @@
+export{WC as harmonicsFunctionsWGSL}from"./babylon-DISM9-Yp.js";

@@ -1,0 +1,1 @@
+export{MT as lightProxyVertexShader}from"./babylon-DISM9-Yp.js";

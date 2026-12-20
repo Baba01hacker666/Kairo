@@ -1,0 +1,1 @@
+export{ir as iblCombineVoxelGridsPixelShaderWGSL}from"./babylon-DISM9-Yp.js";

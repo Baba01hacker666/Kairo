@@ -1,0 +1,1 @@
+export{zw as imageProcessingDeclarationWGSL}from"./babylon-DISM9-Yp.js";

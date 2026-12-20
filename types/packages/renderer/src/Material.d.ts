@@ -1,4 +1,4 @@
-import { Color } from '../../core/src/Math.js';
+import { Color } from '../../math/src/Math.js';
 import { CustomShaderMaterial } from './ShaderMaterial.js';
 import { ShaderPresetName } from './ShaderPresets.js';
 export declare const RenderQueue: {

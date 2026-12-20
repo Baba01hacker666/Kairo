@@ -1,0 +1,1 @@
+export{Fn as iblVoxelGridVertexShaderWGSL}from"./babylon-DISM9-Yp.js";

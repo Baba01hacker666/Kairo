@@ -1,4 +1,4 @@
-import { Vector3 } from '../../core/src/Math.js';
+import { Vector3 } from '../../math/src/Math.js';
 export type SynthesizedSFXType = 'jump' | 'laser' | 'explosion' | 'coin' | 'click' | 'switch' | 'gate' | 'key' | 'teleport' | 'push' | 'fanfare' | 'undo' | 'hint';
 export declare class AudioManager {
     private ctx;

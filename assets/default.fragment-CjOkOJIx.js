@@ -1,0 +1,1 @@
+export{Mg as defaultPixelShaderWGSL}from"./babylon-DISM9-Yp.js";

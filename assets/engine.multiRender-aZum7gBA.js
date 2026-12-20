@@ -1,0 +1,1 @@
+export{HU as RegisterEnginesExtensionsEngineMultiRender}from"./babylon-DISM9-Yp.js";

@@ -1,0 +1,1 @@
+export{Ng as defaultVertexShader}from"./babylon-DISM9-Yp.js";

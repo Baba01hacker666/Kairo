@@ -1,25 +1,32 @@
 import * as THREE from 'three';
 import { Engine } from './Engine.js';
 import { World, EntityHandle } from '../../ecs/src/index.js';
-import { PhysicsWorld, RigidBody, Collider } from '../../physics/src/index.js';
+import { PhysicsWorld } from '../../physics/src/index.js';
 import { CameraController, RenderPipeline, CpuProfileMap } from '../../renderer/src/index.js';
+import type { PostAntialiasing } from '../../renderer/src/index.js';
 import { InputManager } from '../../input/src/index.js';
 import { AudioManager } from '../../audio/src/index.js';
 import { UIManager } from '../../ui/src/index.js';
-import { DebugInspector, ScreenRecorder, DebugRenderer, VideoTimeline, GameBugDetector } from '../../tools/src/index.js';
-import { SaveSystem } from './SaveSystem.js';
-import { SceneManager } from './SceneManager.js';
-import { CutsceneManager } from './Cutscene.js';
-import { QuestSystem } from './QuestSystem.js';
-import { DialogueSystem } from './DialogueSystem.js';
-import { CombatSystem } from './Combat.js';
-import { TweenManager } from './Tween.js';
-import { CameraFX } from './CameraFX.js';
-import { InventorySystem } from './Inventory.js';
-import { TextManager } from './TextManager.js';
-import { VoiceManager } from '../../audio/src/index.js';
-import { AssetManager } from '../../assets/src/index.js';
-import * as BABYLON from '@babylonjs/core';
+import type { DebugInspector, ScreenRecorder, DebugRenderer, GameBugDetector, VideoTimeline } from '../../tools/src/index.js';
+import type { SaveSystem } from './SaveSystem.js';
+import type { SceneManager } from './SceneManager.js';
+import type { CutsceneManager } from './Cutscene.js';
+import type { QuestSystem } from './QuestSystem.js';
+import type { DialogueSystem } from './DialogueSystem.js';
+import type { CombatSystem } from './Combat.js';
+import type { TweenManager } from './Tween.js';
+import type { CameraFX } from './CameraFX.js';
+import type { InventorySystem } from './Inventory.js';
+import type { TextManager } from './TextManager.js';
+import type { VoiceManager } from '../../audio/src/index.js';
+import { GameplaySystems } from './GameplaySystems.js';
+import { AppServices } from './AppServices.js';
+import type { AssetManager } from '../../assets/src/index.js';
+import type * as BABYLON from '@babylonjs/core';
+import { EngineDiagnostics } from './EngineDiagnostics.js';
+import { AppVideoSuite } from './AppVideoSuite.js';
+import { EntityFactory } from './EntityFactory.js';
+import type { CreateBoxOptions, AttachPhysicsOptions, CreateBabylonBoxOptions, CreateBlock2DOptions, CreateText3DOptions } from './EntityFactory.js';
 export interface KairoAppConfig {
     canvas?: HTMLCanvasElement | string;
     background?: string | number;
@@ -36,6 +43,26 @@ export interface KairoAppConfig {
     rendererBackend?: 'webgl' | 'webgpu';
     /** Auto-tune resolution & shadow quality to hold a smooth frame rate (default: true). */
     adaptiveQuality?: boolean;
+    /** Cap the initial device pixel ratio (default: 2). */
+    maxPixelRatio?: number;
+    /** Absolute resolution floor for adaptive quality (default: min(0.75, maxPixelRatio)). */
+    minPixelRatio?: number;
+    /** Post-process AA fallback. By default: none with MSAA, FXAA without it. */
+    postAntialiasing?: PostAntialiasing;
+    /** MSAA sample count for post-processing render targets (default: 4 when available). */
+    renderSamples?: number;
+    /** Bake local image-based lighting for PBR materials (default: true for 3D). */
+    environment?: boolean;
+    /** Image-based lighting strength (default: 0.65). */
+    environmentIntensity?: number;
+    /** Environment cubemap edge size; use 128 on constrained devices (default: 256). */
+    environmentMapSize?: number;
+    /** Enable MSAA where supported (default: true). */
+    antialias?: boolean;
+    /** Preserve WebGL pixels between frames. Only enable for external canvas readers (default: false). */
+    preserveDrawingBuffer?: boolean;
+    /** Pause the simulation while the document is hidden and resume it on return (default: false). */
+    pauseOnHidden?: boolean;
 }
 /**
  * Modern High-Level Production Game Engine Wrapper
@@ -51,31 +78,42 @@ export declare class KairoApp {
     config: KairoAppConfig;
     renderer: THREE.WebGLRenderer;
     pipeline: RenderPipeline;
-    screenRecorder: ScreenRecorder;
-    save: SaveSystem;
-    scenes: SceneManager;
-    cutscene: CutsceneManager;
-    assets: AssetManager;
-    babylonEngine?: any;
-    babylonScene?: BABYLON.Scene;
-    babylonCanvas?: HTMLCanvasElement;
+    readonly diagnostics: EngineDiagnostics;
+    readonly services: AppServices;
+    get screenRecorder(): ScreenRecorder;
+    get save(): SaveSystem;
+    get scenes(): SceneManager;
+    get cutscene(): CutsceneManager;
+    get assets(): AssetManager;
+    private babylonBridge?;
+    get babylonEngine(): any;
+    get babylonScene(): BABYLON.Scene | undefined;
+    get babylonCanvas(): HTMLCanvasElement | undefined;
+    get babylonModule(): typeof BABYLON | undefined;
     input: InputManager;
     audio: AudioManager;
     ui: UIManager;
     debug: DebugInspector;
-    debugRenderer: DebugRenderer;
-    videoTimeline: VideoTimeline;
+    get debugRenderer(): DebugRenderer;
+    readonly video: AppVideoSuite;
+    readonly entities: EntityFactory;
+    get videoTimeline(): VideoTimeline;
     bugDetector: GameBugDetector;
-    quests: QuestSystem;
-    dialogue: DialogueSystem;
-    combat: CombatSystem;
-    tweens: TweenManager;
-    cameraFX: CameraFX;
-    inventory: InventorySystem;
-    text: TextManager;
-    voices: VoiceManager;
+    readonly gameplay: GameplaySystems;
+    get quests(): QuestSystem;
+    get dialogue(): DialogueSystem;
+    get combat(): CombatSystem;
+    get tweens(): TweenManager;
+    get cameraFX(): CameraFX;
+    get inventory(): InventorySystem;
+    get text(): TextManager;
+    get voices(): VoiceManager;
     private sceneObstacles;
+    private resumeAfterVisibility;
+    private disposed;
+    private readonly handleVisibilityChange;
     constructor(config?: KairoAppConfig | string);
+    private readonly handleResize;
     /** Native mobile touch joystick & action buttons helper */
     mobileControls(): this;
     registerObstacle(object: THREE.Object3D): void;
@@ -93,32 +131,26 @@ export declare class KairoApp {
         ambientColor?: number;
         ambientIntensity?: number;
         ambient?: number | string;
+        shadowMapSize?: number;
+        shadowNormalBias?: number;
     }): {
         sun: THREE.DirectionalLight;
         ambient: THREE.AmbientLight;
     };
     isKeyDown(code: string): boolean;
     animate(target: any, keyframes: any, options?: any): any;
-    onUpdate(callback: (dt: number) => void): void;
-    onRender(callback: () => void): void;
-    createProceduralTerrain(options: any): import("../../geometry/src/index.js").TerrainResult;
+    onUpdate(callback: (dt: number) => void): () => void;
+    onRender(callback: () => void): () => void;
+    createProceduralTerrain(options: any): import("./index.js").TerrainResult;
     start(): Promise<void>;
     stop(): void;
-    /**
-     * Helper to quickly spawn a physically simulated box
-     */
-    createBox(opts: {
-        size?: [number, number, number];
-        position?: [number, number, number];
-        color?: number | string;
-        physics?: 'static' | 'dynamic';
-        mass?: number;
-        roughness?: number;
-        metalness?: number;
-    }): {
+    /** Release DOM listeners and GPU resources owned by the app. */
+    dispose(): void;
+    /** Mesh creation delegates; implementations live in EntityFactory. */
+    createBox(opts: CreateBoxOptions): {
         mesh: THREE.Mesh<THREE.BoxGeometry, THREE.MeshStandardMaterial, THREE.Object3DEventMap>;
-        rb: RigidBody;
-        col: Collider;
+        rb: import("../../physics/src/index.js").RigidBody;
+        col: import("../../physics/src/index.js").Collider;
         dispose: () => void;
     } | {
         mesh: THREE.Mesh<THREE.BoxGeometry, THREE.MeshStandardMaterial, THREE.Object3DEventMap>;
@@ -126,39 +158,16 @@ export declare class KairoApp {
         col?: undefined;
         dispose?: undefined;
     };
-    /**
-     * Make any THREE mesh physical (solid by default): derives a collider from
-     * its geometry, registers a rigid body, and syncs the cannon body back to
-     * the mesh every frame. Pass-through is the explicit opt-out — skip this
-     * call (or set a custom collision layer) and the mesh stays ghosted.
-     */
-    attachPhysics(mesh: THREE.Object3D, opts?: {
-        type?: 'static' | 'dynamic';
-        mass?: number;
-        colliderType?: 'box' | 'sphere' | 'capsule';
-        size?: [number, number, number];
-        addToScene?: boolean;
-        castShadow?: boolean;
-    }): {
+    attachPhysics(mesh: THREE.Object3D, opts?: AttachPhysicsOptions): {
         mesh: THREE.Object3D<THREE.Object3DEventMap>;
-        rb: RigidBody;
-        collider: Collider;
+        rb: import("../../physics/src/index.js").RigidBody;
+        collider: import("../../physics/src/index.js").Collider;
         dispose: () => void;
     };
-    /**
-     * Helper to spawn a physically simulated box in BABYLON.js, synced to the Cannon.js physics engine just like Three.js
-     */
-    createBabylonBox(opts: {
-        name?: string;
-        size?: [number, number, number];
-        position?: [number, number, number];
-        color?: [number, number, number];
-        physics?: 'static' | 'dynamic';
-        mass?: number;
-    }): {
+    createBabylonBox(opts: CreateBabylonBoxOptions): {
         mesh: BABYLON.Mesh;
-        rb: RigidBody;
-        col: Collider;
+        rb: import("../../physics/src/index.js").RigidBody;
+        col: import("../../physics/src/index.js").Collider;
         dispose: () => void;
     } | {
         mesh: BABYLON.Mesh;
@@ -166,28 +175,11 @@ export declare class KairoApp {
         rb?: undefined;
         col?: undefined;
     };
-    /**
-     * Set a 2D Background Image
-     */
     setBackgroundImage(url: string, pixelArt?: boolean): void;
-    /**
-     * Helper to spawn a 2D textured block/sprite
-     */
-    createBlock2D(opts: {
-        size?: [number, number];
-        position?: [number, number, number];
-        textureUrl?: string;
-        color?: number | string;
-        pixelArt?: boolean;
-        billboard?: boolean;
-        physics?: 'static' | 'dynamic';
-        mass?: number;
-        lockZAxis?: boolean;
-        fixedRotation?: boolean;
-    }): {
+    createBlock2D(opts: CreateBlock2DOptions): {
         mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.Material<THREE.MaterialEventMap>, THREE.Object3DEventMap>;
-        rb: RigidBody;
-        col: Collider;
+        rb: import("../../physics/src/index.js").RigidBody;
+        col: import("../../physics/src/index.js").Collider;
         dispose: () => void;
     } | {
         mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.Material<THREE.MaterialEventMap>, THREE.Object3DEventMap>;
@@ -195,25 +187,14 @@ export declare class KairoApp {
         rb?: undefined;
         col?: undefined;
     };
-    /**
-     * Print text dynamically into the 3D scene using high-res Canvas textures.
-     * Supports any CSS font, colors, and dynamic updating.
-     */
-    createText3D(opts: {
-        text: string;
-        position?: [number, number, number];
-        font?: string;
-        color?: string;
-        size?: number;
-        billboard?: boolean;
-        align?: 'left' | 'center' | 'right';
-    }): {
+    createText3D(opts: CreateText3DOptions): {
         mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial, THREE.Object3DEventMap>;
         setText: (newText: string) => void;
         dispose: () => void;
     };
     /**
-     * Capture instant high-res WebGL canvas screenshot
+     * Capture a WebGL screenshot without requiring a preserved drawing buffer.
+     * Rendering and reading happen in the same task, before the browser clears it.
      */
     captureScreenshot(filename?: string): string;
     /**
@@ -228,12 +209,21 @@ export declare class KairoApp {
      * Generate Real-Time CPU Execution Profile Map
      */
     getCpuProfileMap(): CpuProfileMap;
-    /**
-     * Generate & Export Complete Engine Memory Map & CPU Profile Dump
-     */
     getMemoryMapDump(): {
         timestamp: string;
-        metrics: any;
+        metrics: {
+            cpuProfileMap: CpuProfileMap;
+            fps: number;
+            frameTimeMs: number;
+            cpuRenderMs: number;
+            cpuPhysicsMs: number;
+            cpuAiMs: number;
+            drawCalls: number;
+            triangles: number;
+            geometries: number;
+            textures: number;
+            jsHeapMb: number;
+        };
         cpuProfileMap: CpuProfileMap;
         gpuMemory: {
             geometries: number;
@@ -242,9 +232,9 @@ export declare class KairoApp {
             estimatedVramMb: string;
         };
         jsHeap: {
-            usedHeapBytes: number;
-            totalHeapBytes: number;
-            heapLimitBytes: number;
+            usedHeapBytes: any;
+            totalHeapBytes: any;
+            heapLimitBytes: any;
             usedHeapMb: string;
         };
         sceneGraph: {
@@ -253,31 +243,21 @@ export declare class KairoApp {
             instancedMeshesCount: number;
             lightsCount: number;
         };
-        memoryMapBreakdown: Array<{
+        memoryMapBreakdown: {
             subsystem: string;
             description: string;
-            bytes: number;
+            bytes: any;
             formatted: string;
-        }>;
+        }[];
     };
-    /** Create custom multitrack video timeline with duration */
     createVideoTimeline(durationSeconds?: number): VideoTimeline;
-    /** Add keyframed camera shot clip to video timeline */
     addCameraShot(time: number, duration: number, shotType: 'orbit' | 'pan' | 'dolly' | 'crane', config: any): void;
-    /** Add image / graphic overlay clip with masking to video timeline */
     addVideoOverlay(time: number, duration: number, url: string, maskConfig?: any): void;
-    /** Add text / title subtitle clip to video timeline */
     addVideoText(time: number, duration: number, text: string): void;
-    /** Add video transition cut to video timeline */
     addVideoTransition(time: number, duration: number, transitionType: 'wipeLeft' | 'wipeRight' | 'fadeBlack' | 'circleWipe' | 'glitch'): void;
-    /** Add color grading preset filter to video timeline */
     addVideoColorGrading(time: number, duration: number, preset: 'cinematicWarm' | 'cyberpunkNeon' | 'noir' | 'sepia' | 'vintage' | 'none'): void;
-    /** Play active video timeline */
     playVideo(): void;
-    /** Pause active video timeline */
     pauseVideo(): void;
-    /** Seek video timeline playhead */
     seekVideo(timeSeconds: number): void;
-    /** Export video timeline as WebM video file */
     exportVideo(filename?: string): Promise<void>;
 }

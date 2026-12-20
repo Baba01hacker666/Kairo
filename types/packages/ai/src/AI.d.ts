@@ -1,4 +1,4 @@
-import { Vector3 } from '../../core/src/Math.js';
+import { Vector3 } from '../../math/src/Math.js';
 export declare const NodeStatus: {
     readonly Success: "SUCCESS";
     readonly Failure: "FAILURE";

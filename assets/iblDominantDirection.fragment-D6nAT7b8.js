@@ -1,0 +1,1 @@
+export{Vn as iblDominantDirectionPixelShader}from"./babylon-DISM9-Yp.js";

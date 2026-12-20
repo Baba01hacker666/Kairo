@@ -1,0 +1,1 @@
+export{lU as bonesDeclaration}from"./babylon-DISM9-Yp.js";

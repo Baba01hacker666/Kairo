@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Vector3 } from '../../core/src/Math.js';
+import { Vector3 } from '../../math/src/Math.js';
 export interface CameraShakeConfig {
     intensity: number;
     duration: number;
@@ -40,6 +40,7 @@ export declare class CameraController {
     private _dir;
     private _raycaster;
     private _hits;
+    private _visibleObstacles;
     private _shotFromPos;
     private _shotToPos;
     private _shotTargetPos;
@@ -47,6 +48,7 @@ export declare class CameraController {
     setTargetPosition(pos: Vector3 | THREE.Vector3): void;
     rotate(deltaYaw: number, deltaPitch: number): void;
     zoom(deltaDistance: number): void;
+    get isShotActive(): boolean;
     shake(config: CameraShakeConfig): void;
     /** Hard cut shot immediately to 3D position & lookAt target */
     cutTo(pos: THREE.Vector3, lookAtTarget: THREE.Vector3): void;
@@ -60,5 +62,15 @@ export declare class CameraController {
     craneShot(startPos: THREE.Vector3, endPos: THREE.Vector3, durationSeconds?: number): void;
     /** Cinematic Tracking Shot following target object */
     trackObject(target: THREE.Object3D | THREE.Vector3, lerpSpeed?: number): void;
+    private isVisibleInHierarchy;
+    /** Camera collision is geometric: sprites, particles and helpers must not
+     * intercept the boom (Three also requires a camera to raycast sprites). */
+    private collectVisibleMeshes;
+    /**
+     * Shorten a camera boom before it crosses visible level geometry.
+     * Returns true when a collision changed the desired position. All scratch
+     * objects are reused, making this safe for a per-frame follow camera.
+     */
+    resolveCollision(target: THREE.Vector3, desired: THREE.Vector3, sceneObstacles: THREE.Object3D[], minDistance?: number): boolean;
     update(dt: number, sceneObstacles?: THREE.Object3D[]): void;
 }

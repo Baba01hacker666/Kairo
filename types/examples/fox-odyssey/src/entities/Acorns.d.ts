@@ -14,7 +14,7 @@ export declare class AcornManager {
     private sparkleParticles;
     private audio;
     private getTerrainHeight?;
-    constructor(scene: THREE.Scene, sparkleParticles: ParticleSystem, audio: ForestAudio, getTerrainHeight?: (x: number, z: number) => number);
+    constructor(scene: THREE.Object3D, sparkleParticles: ParticleSystem, audio: ForestAudio, getTerrainHeight?: (x: number, z: number) => number);
     /** Restore collected state from the save so already-collected acorns are hidden. */
     syncWithSave(): void;
     update(dt: number, timeSeconds: number, playerPos: THREE.Vector3, onCollect: (count: number) => void): void;

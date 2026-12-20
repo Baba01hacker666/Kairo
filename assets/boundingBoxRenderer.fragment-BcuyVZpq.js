@@ -1,0 +1,1 @@
+export{Or as boundingBoxRendererPixelShader}from"./babylon-DISM9-Yp.js";

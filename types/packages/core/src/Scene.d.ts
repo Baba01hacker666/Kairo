@@ -1,5 +1,5 @@
-import { Vector3, Quaternion, Matrix4 } from './Math.js';
-import { EventEmitter } from './EventSystem.js';
+import { Vector3, Quaternion, Matrix4 } from '../../math/src/index.js';
+import { EventEmitter } from '../../events/src/index.js';
 export interface SceneNodeSerialized {
     id: string;
     name: string;

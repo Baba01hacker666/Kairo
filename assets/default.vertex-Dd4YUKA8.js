@@ -1,0 +1,1 @@
+export{Ag as defaultVertexShaderWGSL}from"./babylon-DISM9-Yp.js";

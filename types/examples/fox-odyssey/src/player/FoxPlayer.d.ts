@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { ParticleSystem } from '../../../../packages/renderer/src/index.js';
 import { ForestAudio } from '../audio/ForestAudio.js';
+/** Fresh-game spawn: outside the shrine dais, with a clear view of the great tree. */
+export declare const FOX_SPAWN: readonly [number, number, number];
 export declare class FoxPlayer {
     position: THREE.Vector3;
     velocity: THREE.Vector3;
@@ -18,14 +20,21 @@ export declare class FoxPlayer {
     pounceSpeed: number;
     jumpForce: number;
     private barkTimer;
+    private footstepTimer;
+    private pounceCooldown;
+    private spiritCallCooldown;
     private auraRing;
     private auraMaterial;
+    private contactShadow;
+    private contactShadowMaterial;
     private dustParticles;
     private sparkleParticles;
     private audio;
     constructor(scene: THREE.Scene, dustParticles: ParticleSystem, sparkleParticles: ParticleSystem, audio: ForestAudio);
     private createFallbackFox;
     private loadFoxModel;
+    get pounceCooldownRemaining(): number;
+    get spiritCallCooldownRemaining(): number;
     jump(): boolean;
     pounce(): boolean;
     spiritBark(): boolean;

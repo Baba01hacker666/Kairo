@@ -1,0 +1,1 @@
+export{Pi as conf,Fi as language}from"./vendor-CIbsMjNB.js";

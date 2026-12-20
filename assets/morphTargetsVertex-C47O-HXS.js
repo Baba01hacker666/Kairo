@@ -1,0 +1,1 @@
+export{WH as morphTargetsVertexWGSL}from"./babylon-DISM9-Yp.js";

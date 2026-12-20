@@ -1,0 +1,1 @@
+export{QC as colorVertexShader}from"./babylon-DISM9-Yp.js";

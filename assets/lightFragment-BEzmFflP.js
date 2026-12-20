@@ -1,0 +1,1 @@
+export{jw as lightFragmentWGSL}from"./babylon-DISM9-Yp.js";

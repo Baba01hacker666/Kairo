@@ -1,0 +1,1 @@
+export{Ma as volumetricLightScatteringPassVertexShaderWGSL}from"./babylon-DISM9-Yp.js";

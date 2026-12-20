@@ -1,0 +1,1 @@
+export{S_ as gaussianSplattingVertexDeclarationWGSL}from"./babylon-DISM9-Yp.js";

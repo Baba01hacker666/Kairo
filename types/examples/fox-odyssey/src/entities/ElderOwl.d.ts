@@ -18,7 +18,7 @@ export declare class ElderOwl {
     private animTime;
     private isTalking;
     private dialogues;
-    constructor(scene: THREE.Scene, sparkleParticles: ParticleSystem, audio: ForestAudio);
+    constructor(scene: THREE.Object3D, sparkleParticles: ParticleSystem, audio: ForestAudio);
     getDialogueForChapter(chapter: number): OwlDialogue;
     checkProximity(playerPos: THREE.Vector3, chapter: number, onTalk: (dialogue: OwlDialogue) => void): void;
     private static readonly _toPlayer;

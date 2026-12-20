@@ -3,6 +3,7 @@ export * from './ShaderMaterial.js';
 export * from './ShaderPresets.js';
 export * from './ShaderGraphCompiler.js';
 export * from './Lighting.js';
+export * from './GraphicsEnvironment.js';
 export * from './Particles.js';
 export * from './Camera.js';
 export * from './RenderPipeline.js';

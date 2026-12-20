@@ -1,0 +1,1 @@
+export{dS as _KTXTextureLoader}from"./babylon-DISM9-Yp.js";

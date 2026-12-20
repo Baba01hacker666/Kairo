@@ -1,0 +1,1 @@
+export{sd as lodPixelShaderWGSL}from"./babylon-DISM9-Yp.js";

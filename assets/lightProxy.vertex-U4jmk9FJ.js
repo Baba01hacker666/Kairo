@@ -1,0 +1,1 @@
+export{kT as lightProxyVertexShaderWGSL}from"./babylon-DISM9-Yp.js";

@@ -1,0 +1,1 @@
+export{XH as bonesDeclarationWGSL}from"./babylon-DISM9-Yp.js";

@@ -1,0 +1,1 @@
+export{t as volumetricLightingRenderVolumeVertexShaderWGSL}from"./babylon-DISM9-Yp.js";

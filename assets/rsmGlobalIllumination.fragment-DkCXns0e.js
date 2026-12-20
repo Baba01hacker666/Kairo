@@ -1,0 +1,1 @@
+export{Rr as rsmGlobalIlluminationPixelShader}from"./babylon-DISM9-Yp.js";

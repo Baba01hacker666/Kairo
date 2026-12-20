@@ -18,6 +18,7 @@ export declare class GameHUD {
     private questChapterTagEl;
     private questTextEl;
     private questObjectivesListEl;
+    private questPanelEl;
     private spiritRankBadgeEl;
     private actionToastEl;
     private toastIconEl;
@@ -37,6 +38,7 @@ export declare class GameHUD {
     private npcTextEl;
     private dialogueCloseBtnEl;
     private toastTimeout;
+    private lastStaminaPercent;
     private quests?;
     private dialogue?;
     constructor(onStartGame: (isContinue: boolean) => void, onCaptureScreenshot: () => void, onPlayClickSound: () => void, quests?: QuestSystem, dialogue?: DialogueSystem);

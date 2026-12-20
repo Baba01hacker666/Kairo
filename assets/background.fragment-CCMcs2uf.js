@@ -1,0 +1,1 @@
+export{Ow as backgroundPixelShaderWGSL}from"./babylon-DISM9-Yp.js";

@@ -1,0 +1,1 @@
+export{Fs as particlesPixelShaderWGSL}from"./babylon-DISM9-Yp.js";

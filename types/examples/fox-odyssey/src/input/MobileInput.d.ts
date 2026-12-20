@@ -32,6 +32,8 @@ export declare class MobileInput {
     private initTouchControls;
     private initMouseCameraControls;
     private updateJoystick;
+    /** Clear every held input when focus or visibility changes. */
+    reset(): void;
     triggerJump(): void;
     triggerPounce(): void;
     triggerSpiritCall(): void;

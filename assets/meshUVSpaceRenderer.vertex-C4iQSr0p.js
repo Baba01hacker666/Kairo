@@ -1,0 +1,1 @@
+export{ef as meshUVSpaceRendererVertexShader}from"./babylon-DISM9-Yp.js";

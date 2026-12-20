@@ -1,0 +1,1 @@
+export{Sa as passCubePixelShader}from"./babylon-DISM9-Yp.js";

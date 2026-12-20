@@ -1,0 +1,1 @@
+export{nr as iblGenerateVoxelMipPixelShader}from"./babylon-DISM9-Yp.js";

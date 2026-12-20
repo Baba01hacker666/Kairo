@@ -24,7 +24,10 @@ export declare class BrambleGolem {
     private vulnerableTimer;
     private static readonly _scratchDist;
     private static readonly _dustPos;
-    constructor(scene: THREE.Scene, sparkleParticles: ParticleSystem, dustParticles: ParticleSystem, audio: ForestAudio);
-    takeDamage(damage: number, onDefeated: () => void): void;
+    constructor(scene: THREE.Object3D, sparkleParticles: ParticleSystem, dustParticles: ParticleSystem, audio: ForestAudio);
+    reset(): void;
+    syncWithSave(): void;
+    /** Returns true only when an exposed core actually accepted the hit. */
+    takeDamage(damage: number, onDefeated: () => void): boolean;
     update(dt: number, timeSeconds: number, playerPos: THREE.Vector3, isPlayerGrounded: boolean, onDamagePlayer: () => void): void;
 }

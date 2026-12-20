@@ -1,0 +1,1 @@
+export{Fa as volumetricLightScatteringPassVertexShader}from"./babylon-DISM9-Yp.js";

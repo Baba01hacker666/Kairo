@@ -1,5 +1,5 @@
 import { Scene } from './Scene.js';
-import { EventEmitter } from './EventSystem.js';
+import { EventEmitter } from '../../events/src/index.js';
 export declare const EngineState: {
     readonly Stopped: "STOPPED";
     readonly Running: "RUNNING";

@@ -1,6 +1,6 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
-//#region packages/tools/src/cli.ts
+// packages/tools/src/cli.ts
 /**
 * 🛠️ Kairo CLI Automated Game Bug Scanner & QA Tester
 * Scans codebase for game-breaking bugs, GC churn in loops, NaN risks, asset 404s, and shader/camera conflicts.
@@ -118,11 +118,13 @@ var CodeBugAuditor = class CodeBugAuditor {
 				}
 			}
 		};
-		if (fs.existsSync(dirPath)) if (fs.statSync(dirPath).isFile()) {
-			filesScanned++;
-			const content = fs.readFileSync(dirPath, "utf8");
-			allIssues.push(...CodeBugAuditor.scanFileContent(dirPath, content));
-		} else walk(dirPath);
+		if (fs.existsSync(dirPath)) {
+			if (fs.statSync(dirPath).isFile()) {
+				filesScanned++;
+				const content = fs.readFileSync(dirPath, "utf8");
+				allIssues.push(...CodeBugAuditor.scanFileContent(dirPath, content));
+			} else walk(dirPath);
+		}
 		const criticalCount = allIssues.filter((i) => i.severity === "critical").length;
 		const warningCount = allIssues.filter((i) => i.severity === "warning").length;
 		const infoCount = allIssues.filter((i) => i.severity === "info").length;
@@ -229,5 +231,4 @@ Examples:
 	console.warn(`Unknown command: "${cmd}". Run "kairo --help" for available options.`);
 	return 1;
 }
-//#endregion
 export { CodeBugAuditor, runCLI };

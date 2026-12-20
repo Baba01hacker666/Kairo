@@ -1,0 +1,1 @@
+export{fA as OpenPBRMaterial,pA as OpenPBRMaterialDefines,mA as RegisterOpenpbrMaterial}from"./babylon-DISM9-Yp.js";

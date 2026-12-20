@@ -5,162 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Kairo Engine - Modern Stickman 3D</title>
   
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
   
-  <style>
-    /* 21st.dev / Originkit inspired Design System */
-    :root {
-      --bg: #09090b; /* Zinc 950 */
-      --fg: #fafafa;
-      --glass-bg: rgba(24, 24, 27, 0.4);
-      --glass-border: rgba(255, 255, 255, 0.08);
-      --accent: #3b82f6;
-    }
-    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
-    body, html { width: 100%; height: 100%; overflow: hidden; background-color: var(--bg); font-family: 'Inter', sans-serif; color: var(--fg); }
-    
-    #game-canvas { width: 100vw; height: 100vh; display: block; }
-    
-    /* Sleek HUD Overlay */
-    #hud-overlay {
-      position: absolute; top: 24px; right: 24px; z-index: 20; pointer-events: none;
-      /* hidden initially for motion animation */
-      opacity: 0; transform: translateY(-20px);
-    }
-    
-    .hud-card {
-      background: var(--glass-bg);
-      backdrop-filter: blur(24px);
-      -webkit-backdrop-filter: blur(24px);
-      border: 1px solid var(--glass-border);
-      border-radius: 16px;
-      padding: 16px 24px;
-      display: flex;
-      align-items: center;
-      gap: 24px;
-      box-shadow: 0 8px 32px rgba(0,0,0,0.4), inset 0 1px 1px rgba(255,255,255,0.05);
-    }
-
-    .hud-stat {
-      display: flex; flex-direction: column; gap: 4px;
-    }
-    
-    .hud-label {
-      font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: #a1a1aa;
-    }
-    
-    .hud-value {
-      font-family: 'JetBrains Mono', monospace; font-size: 24px; font-weight: 700;
-      background: linear-gradient(180deg, #fff, #a1a1aa);
-      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
-    }
-
-    .divider {
-      width: 1px; height: 40px; background: var(--glass-border);
-    }
-
-    .health-bar-container {
-      width: 140px; height: 8px;
-      background: rgba(0,0,0,0.5);
-      border-radius: 999px;
-      overflow: hidden;
-      box-shadow: inset 0 1px 2px rgba(0,0,0,0.5);
-      border: 1px solid rgba(255,255,255,0.05);
-    }
-
-    .health-bar-fill {
-      width: 100%; height: 100%;
-      background: linear-gradient(90deg, #10b981, #34d399);
-      border-radius: 999px;
-      transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1), background-image 0.3s, box-shadow 0.3s;
-      box-shadow: 0 0 10px rgba(16, 185, 129, 0.4);
-    }
-
-    /* Touch Controls */
-    #touch-controls {
-      position: absolute; bottom: 32px; left: 32px; right: 32px;
-      display: flex; justify-content: space-between; align-items: center; z-index: 30;
-      opacity: 0; transform: translateY(20px);
-    }
-
-    .touch-btn {
-      background: var(--glass-bg);
-      backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
-      border: 1px solid var(--glass-border);
-      border-radius: 50%;
-      width: 72px; height: 72px;
-      display: flex; align-items: center; justify-content: center;
-      color: #fff; font-size: 24px;
-      box-shadow: 0 8px 32px rgba(0,0,0,0.3), inset 0 1px 1px rgba(255,255,255,0.05);
-      transition: transform 0.15s, background 0.15s;
-      cursor: pointer; outline: none;
-    }
-    
-    .touch-btn:active { transform: scale(0.9); background: rgba(255,255,255,0.1); }
-    .touch-btn svg { width: 32px; height: 32px; opacity: 0.8; }
-    
-    .touch-btn-jump {
-      width: 84px; height: 84px;
-      background: linear-gradient(135deg, rgba(255,255,255,0.1), rgba(255,255,255,0.02));
-      border: 1px solid rgba(255,255,255,0.15);
-    }
-
-    /* Game Over Modal */
-    #game-over-modal {
-      position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-      display: none; justify-content: center; align-items: center;
-      background: rgba(9, 9, 11, 0.8);
-      backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
-      z-index: 50;
-    }
-    
-    .modal-card {
-      background: rgba(24, 24, 27, 0.6);
-      border: 1px solid rgba(255,255,255,0.1);
-      border-radius: 24px;
-      padding: 48px;
-      text-align: center;
-      box-shadow: 0 24px 48px rgba(0,0,0,0.5), inset 0 1px 1px rgba(255,255,255,0.1);
-      display: flex; flex-direction: column; gap: 24px;
-      position: relative; overflow: hidden;
-      transform: scale(0.9); opacity: 0;
-    }
-    
-    .modal-card::before {
-      content: ''; position: absolute; top: -50%; left: -50%; width: 200%; height: 200%;
-      background: radial-gradient(circle at top, rgba(239, 68, 68, 0.15), transparent 60%);
-      pointer-events: none;
-    }
-
-    .modal-title { font-size: 32px; font-weight: 700; color: #ef4444; letter-spacing: -0.02em; }
-    .modal-subtitle { font-size: 15px; color: #a1a1aa; }
-    
-    .restart-btn {
-      background: #fafafa;
-      color: #09090b;
-      border: none;
-      padding: 14px 32px;
-      border-radius: 12px;
-      font-weight: 600;
-      font-size: 16px;
-      cursor: pointer;
-      box-shadow: 0 4px 12px rgba(255,255,255,0.1), inset 0 -2px 0 0 rgba(0,0,0,0.1);
-      transition: transform 0.15s, box-shadow 0.15s;
-    }
-    .restart-btn:active {
-      transform: translateY(2px);
-      box-shadow: 0 2px 4px rgba(255,255,255,0.1), inset 0 -1px 0 0 rgba(0,0,0,0.1);
-    }
-  </style>
-  <script type="module" crossorigin src="../../assets/stickman-znQxCA81.js"></script>
-  <link rel="modulepreload" crossorigin href="../../assets/modulepreload-polyfill-Dezn_h7o.js">
-  <link rel="modulepreload" crossorigin href="../../assets/three-xidUv4B3.js">
-  <link rel="modulepreload" crossorigin href="../../assets/FastSoAWorld-BaFodize.js">
-  <link rel="modulepreload" crossorigin href="../../assets/rolldown-runtime-CEoa-xHZ.js">
-  <link rel="modulepreload" crossorigin href="../../assets/vendor-CiG8lhUG.js">
-  <link rel="modulepreload" crossorigin href="../../assets/src-3vQu8yZv.js">
+  <style>:root{--bg:#09090b;--fg:#fafafa;--glass-bg:#18181b66;--glass-border:#ffffff14;--accent:#3b82f6}*{box-sizing:border-box;-webkit-user-select:none;user-select:none;margin:0;padding:0}body,html{background-color:var(--bg);width:100%;height:100%;color:var(--fg);font-family:Inter,sans-serif;overflow:hidden}#game-canvas{width:100vw;height:100vh;display:block}#hud-overlay{z-index:20;pointer-events:none;opacity:0;position:absolute;top:24px;right:24px;transform:translateY(-20px)}.hud-card{background:var(--glass-bg);-webkit-backdrop-filter:blur(24px);border:1px solid var(--glass-border);border-radius:16px;align-items:center;gap:24px;padding:16px 24px;display:flex;box-shadow:0 8px 32px #0006,inset 0 1px 1px #ffffff0d}.hud-stat{flex-direction:column;gap:4px;display:flex}.hud-label{text-transform:uppercase;letter-spacing:.05em;color:#a1a1aa;font-size:11px;font-weight:600}.hud-value{background:linear-gradient(#fff,#a1a1aa);-webkit-text-fill-color:transparent;-webkit-background-clip:text;font-family:JetBrains Mono,monospace;font-size:24px;font-weight:700}.divider{background:var(--glass-border);width:1px;height:40px}.health-bar-container{background:#00000080;border:1px solid #ffffff0d;border-radius:999px;width:140px;height:8px;overflow:hidden;box-shadow:inset 0 1px 2px #00000080}.health-bar-fill{background:linear-gradient(90deg,#10b981,#34d399);border-radius:999px;width:100%;height:100%;transition:width .3s cubic-bezier(.4,0,.2,1),background-image .3s,box-shadow .3s;box-shadow:0 0 10px #10b98166}#touch-controls{z-index:30;opacity:0;justify-content:space-between;align-items:center;display:flex;position:absolute;bottom:32px;left:32px;right:32px;transform:translateY(20px)}.touch-btn{background:var(--glass-bg);-webkit-backdrop-filter:blur(24px);border:1px solid var(--glass-border);color:#fff;cursor:pointer;border-radius:50%;outline:none;justify-content:center;align-items:center;width:72px;height:72px;font-size:24px;transition:transform .15s,background .15s;display:flex;box-shadow:0 8px 32px #0000004d,inset 0 1px 1px #ffffff0d}.touch-btn:active{background:#ffffff1a;transform:scale(.9)}.touch-btn svg{opacity:.8;width:32px;height:32px}.touch-btn-jump{background:linear-gradient(135deg,#ffffff1a,#ffffff05);border:1px solid #ffffff26;width:84px;height:84px}#game-over-modal{-webkit-backdrop-filter:blur(16px);z-index:50;background:#09090bcc;justify-content:center;align-items:center;width:100%;height:100%;display:none;position:absolute;top:0;left:0}.modal-card{text-align:center;opacity:0;background:#18181b99;border:1px solid #ffffff1a;border-radius:24px;flex-direction:column;gap:24px;padding:48px;display:flex;position:relative;overflow:hidden;transform:scale(.9);box-shadow:0 24px 48px #00000080,inset 0 1px 1px #ffffff1a}.modal-card:before{content:"";pointer-events:none;background:radial-gradient(circle at top,#ef444426,#0000 60%);width:200%;height:200%;position:absolute;top:-50%;left:-50%}.modal-title{color:#ef4444;letter-spacing:-.02em;font-size:32px;font-weight:700}.modal-subtitle{color:#a1a1aa;font-size:15px}.restart-btn{color:#09090b;cursor:pointer;background:#fafafa;border:none;border-radius:12px;padding:14px 32px;font-size:16px;font-weight:600;transition:transform .15s,box-shadow .15s;box-shadow:0 4px 12px #ffffff1a,inset 0 -2px #0000001a}.restart-btn:active{transform:translateY(2px);box-shadow:0 2px 4px #ffffff1a,inset 0 -1px #0000001a}</style>
+  <script type="module" crossorigin src="../../assets/stickman-CjEdY33a.js"></script>
+  <link rel="modulepreload" crossorigin href="../../assets/modulepreload-polyfill-BonPLR5H.js">
+  <link rel="modulepreload" crossorigin href="../../assets/rolldown-runtime-P3Pd_6ND.js">
+  <link rel="modulepreload" crossorigin href="../../assets/preload-R788qrqa.js">
+  <link rel="modulepreload" crossorigin href="../../assets/vendor-CIbsMjNB.js">
+  <link rel="modulepreload" crossorigin href="../../assets/three-BwDUXvwL.js">
+  <link rel="modulepreload" crossorigin href="../../assets/FastSoAWorld-Cl4vcpvv.js">
+  <link rel="modulepreload" crossorigin href="../../assets/ScreenRecorder-Dv7uIJz_.js">
+  <link rel="modulepreload" crossorigin href="../../assets/src-B3NqyMWr.js">
+  <link rel="stylesheet" crossorigin href="../../assets/vendor-DsiGKi00.css">
 </head>
 <body>
 

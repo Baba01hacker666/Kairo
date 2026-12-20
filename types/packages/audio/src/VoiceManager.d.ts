@@ -1,4 +1,4 @@
-import { EventEmitter } from '../../core/src/EventSystem.js';
+import { EventEmitter } from '../../events/src/EventSystem.js';
 import { AudioManager } from './Audio.js';
 export interface VoiceProfile {
     /** Voice profile identifier (e.g. 'owl', 'fox', 'duck', 'robot', 'narrator'). */

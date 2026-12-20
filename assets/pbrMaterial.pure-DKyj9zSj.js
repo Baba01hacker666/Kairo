@@ -1,0 +1,1 @@
+export{lk as PBRMaterial,uk as RegisterPBRMaterial,dk as RegisterPbrMaterial}from"./babylon-DISM9-Yp.js";

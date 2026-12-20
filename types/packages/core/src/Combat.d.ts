@@ -1,4 +1,4 @@
-import { EventEmitter } from './EventSystem.js';
+import { EventEmitter } from '../../events/src/index.js';
 export interface DamageOptions {
     /** Damage source label (e.g. enemy id, hazard name) for events/debugging. */
     source?: string;

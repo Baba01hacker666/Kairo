@@ -1,0 +1,1 @@
+export{Rw as lightUboDeclarationWGSL}from"./babylon-DISM9-Yp.js";

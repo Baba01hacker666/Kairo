@@ -1,0 +1,1 @@
+export{K as OpenPBRMaterialLoadingAdapter}from"./babylon-DISM9-Yp.js";

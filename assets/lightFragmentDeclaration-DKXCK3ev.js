@@ -1,0 +1,1 @@
+export{_w as lightFragmentDeclaration}from"./babylon-DISM9-Yp.js";

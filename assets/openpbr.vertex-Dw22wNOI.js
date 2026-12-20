@@ -1,0 +1,1 @@
+export{wC as openpbrVertexShaderWGSL}from"./babylon-DISM9-Yp.js";

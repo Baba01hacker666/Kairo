@@ -1,4 +1,4 @@
-import { EventEmitter } from './EventSystem.js';
+import { EventEmitter } from '../../events/src/index.js';
 export type ItemType = 'weapon' | 'armor' | 'consumable' | 'quest' | 'material' | 'misc' | string;
 export interface ItemDef {
     /** Unique item identifier. */

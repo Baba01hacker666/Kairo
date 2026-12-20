@@ -1,0 +1,1 @@
+export{BH as pickingVertexShaderWGSL}from"./babylon-DISM9-Yp.js";

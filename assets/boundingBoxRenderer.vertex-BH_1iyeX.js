@@ -1,0 +1,1 @@
+export{Tr as boundingBoxRendererVertexShaderWGSL}from"./babylon-DISM9-Yp.js";

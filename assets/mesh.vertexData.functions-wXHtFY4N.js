@@ -1,0 +1,1 @@
+export{Dh as OptimizeIndices}from"./babylon-DISM9-Yp.js";

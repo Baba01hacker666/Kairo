@@ -6,6 +6,6 @@ export declare class MushroomManager {
     mushrooms: BouncyMushroom[];
     private sparkleParticles;
     private audio;
-    constructor(scene: THREE.Scene, sparkleParticles: ParticleSystem, audio: ForestAudio);
+    constructor(scene: THREE.Object3D, sparkleParticles: ParticleSystem, audio: ForestAudio);
     checkPlayerBounce(playerPos: THREE.Vector3, now: number, onBounce: (force: number) => void): void;
 }

@@ -6,6 +6,7 @@ export interface ChimeMonolith {
     mesh: THREE.Group;
     runeMesh: THREE.Mesh;
     light: THREE.PointLight;
+    glow: THREE.Sprite;
     position: THREE.Vector3;
     isLit: boolean;
 }
@@ -13,7 +14,9 @@ export declare class ChimeManager {
     chimes: ChimeMonolith[];
     private sparkleParticles;
     private audio;
-    constructor(scene: THREE.Scene, sparkleParticles: ParticleSystem, audio: ForestAudio);
+    private mobile;
+    constructor(scene: THREE.Object3D, sparkleParticles: ParticleSystem, audio: ForestAudio, mobile?: boolean);
+    private applyLitState;
     /** Restore lit state from the save so already-lit chimes glow on Continue. */
     syncWithSave(): void;
     checkBarkResonance(playerPos: THREE.Vector3, onLit: (chime: ChimeMonolith) => void): void;

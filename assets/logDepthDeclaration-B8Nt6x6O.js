@@ -1,0 +1,1 @@
+export{Gw as logDepthDeclarationWGSL}from"./babylon-DISM9-Yp.js";

@@ -1,0 +1,1 @@
+export{It as conf,Lt as language}from"./vendor-CIbsMjNB.js";

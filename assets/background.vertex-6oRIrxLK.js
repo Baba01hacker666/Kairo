@@ -1,0 +1,1 @@
+export{Vw as backgroundVertexShaderWGSL}from"./babylon-DISM9-Yp.js";

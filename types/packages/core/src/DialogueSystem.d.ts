@@ -1,4 +1,4 @@
-import { EventEmitter } from './EventSystem.js';
+import { EventEmitter } from '../../events/src/index.js';
 import { TextManager, SpeakerProfile, ParsedText } from './TextManager.js';
 export interface DialogueChoice {
     text: string;

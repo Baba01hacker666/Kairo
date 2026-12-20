@@ -1,0 +1,1 @@
+export{oU as morphTargetsVertexDeclaration}from"./babylon-DISM9-Yp.js";

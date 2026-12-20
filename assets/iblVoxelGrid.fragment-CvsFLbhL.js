@@ -1,0 +1,1 @@
+export{Rn as iblVoxelGridPixelShader}from"./babylon-DISM9-Yp.js";

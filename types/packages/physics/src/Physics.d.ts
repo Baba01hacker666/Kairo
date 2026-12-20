@@ -1,4 +1,4 @@
-import { Vector3, BoundingBox, Ray } from '../../core/src/Math.js';
+import { Vector3, BoundingBox, Ray } from '../../math/src/Math.js';
 import * as CANNON from 'cannon-es';
 export declare const RigidBodyType: {
     readonly Dynamic: "DYNAMIC";

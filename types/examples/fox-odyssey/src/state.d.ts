@@ -1,4 +1,5 @@
 import type { HealthComponent } from '../../../packages/core/src/index.js';
+export type BossId = 'bramble' | 'leviathan' | 'behemoth';
 export interface SaveData {
     acornsCollected: number;
     collectedAcornIds: number[];
@@ -11,8 +12,23 @@ export interface SaveData {
     currentChapter?: number;
     hearts?: number;
     beastsDefeated?: number;
+    campaignVersion?: number;
+    owlMet?: boolean;
+    brambleDefeated?: boolean;
+    leviathanDefeated?: boolean;
+    behemothDefeated?: boolean;
+    grottoEntered?: boolean;
+    peaksEntered?: boolean;
+    altarAttuned?: boolean;
+    geyserUsed?: boolean;
+    defeatedBeastIds?: number[];
+    brambleHp?: number;
+    leviathanHp?: number;
+    behemothHp?: number;
     timestamp: number;
 }
+/** Parse and sanitize untrusted localStorage data before it reaches game systems. */
+export declare function parseSaveData(raw: string | null): SaveData | null;
 export declare class GameState {
     static instance: GameState;
     isGameStarted: boolean;
@@ -21,11 +37,8 @@ export declare class GameState {
     hearts: number;
     maxHearts: number;
     beastsDefeated: number;
-    /**
-     * Engine HealthComponent backing the spirit hearts. Wired up by the game
-     * bootstrap (main.ts); when present, damagePlayer/healPlayer delegate to it
-     * and the component's events drive the player_damaged/player_healed/… emits.
-     */
+    defeatedBeastIds: Set<number>;
+    /** Engine HealthComponent backing the spirit hearts, wired by main.ts. */
     health?: HealthComponent;
     acornsCollected: number;
     totalAcorns: number;
@@ -35,6 +48,17 @@ export declare class GameState {
     collectedWispIds: Set<number>;
     litChimeIds: Set<number>;
     ducksFollowing: boolean;
+    owlMet: boolean;
+    brambleDefeated: boolean;
+    leviathanDefeated: boolean;
+    behemothDefeated: boolean;
+    grottoEntered: boolean;
+    peaksEntered: boolean;
+    altarAttuned: boolean;
+    geyserUsed: boolean;
+    brambleHp: number;
+    leviathanHp: number;
+    behemothHp: number;
     stamina: number;
     maxStamina: number;
     isGoldenForm: boolean;
@@ -42,7 +66,6 @@ export declare class GameState {
     soundEnabled: boolean;
     isPhotoMode: boolean;
     gameStartTime: number;
-    /** Last known player position, used as default when saving without an explicit position. */
     private lastPlayerPos;
     private listeners;
     private static readonly SAVE_KEY;
@@ -50,12 +73,19 @@ export declare class GameState {
     emit(event: string, data?: any): void;
     damagePlayer(amount?: number): number;
     healPlayer(amount?: number): number;
-    recordBeastDefeat(): void;
+    /** Record each physical enemy only once, including across save/continue. */
+    recordBeastDefeat(id?: number): boolean;
+    markOwlMet(): boolean;
+    markBossDefeated(id: BossId): boolean;
+    completeCampaign(): boolean;
+    setBossHealth(id: BossId, hp: number): void;
     setChapter(chapter: number): void;
     setLevel(level: number): void;
+    /** Story act is derived from checkpoints, never from collectible counts. */
+    deriveChapter(): number;
     collectAcorn(id: number): number;
     collectWisp(id: number, name: string): void;
-    lightChime(id: number): void;
+    lightChime(id: number): number;
     toggleSound(): boolean;
     togglePhotoMode(): boolean;
     saveGame(playerPos?: [number, number, number]): void;

@@ -1,0 +1,1 @@
+export{G as PBRMaterialLoadingAdapter}from"./babylon-DISM9-Yp.js";

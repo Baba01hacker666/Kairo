@@ -1,0 +1,1 @@
+export{Jd as meshUVSpaceRendererVertexShaderWGSL}from"./babylon-DISM9-Yp.js";

@@ -1,0 +1,1 @@
+export{x_ as gaussianSplattingWGSL}from"./babylon-DISM9-Yp.js";

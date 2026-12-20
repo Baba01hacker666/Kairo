@@ -1,0 +1,1 @@
+export{HH as bonesVertexWGSL}from"./babylon-DISM9-Yp.js";

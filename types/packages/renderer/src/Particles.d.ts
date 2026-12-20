@@ -29,4 +29,6 @@ export declare class ParticleSystem {
     emitBurst(pos: THREE.Vector3 | [number, number, number], preset: ParticleEffectPreset, count?: number): void;
     private writeInstanceColor;
     update(dt: number): void;
+    clear(): void;
+    dispose(): void;
 }

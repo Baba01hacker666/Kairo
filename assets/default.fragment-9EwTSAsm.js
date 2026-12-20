@@ -1,0 +1,1 @@
+export{Pg as defaultPixelShader}from"./babylon-DISM9-Yp.js";

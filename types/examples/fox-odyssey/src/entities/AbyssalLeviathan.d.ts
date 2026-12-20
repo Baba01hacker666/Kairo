@@ -17,7 +17,9 @@ export declare class AbyssalLeviathan {
     private swimTimer;
     private diveTimer;
     private surfaceTimer;
-    constructor(scene: THREE.Scene, sparkleParticles: ParticleSystem, splashParticles: ParticleSystem, audio: ForestAudio);
-    takeDamage(damage: number, onDefeated: () => void): void;
+    constructor(scene: THREE.Object3D, sparkleParticles: ParticleSystem, splashParticles: ParticleSystem, audio: ForestAudio);
+    reset(): void;
+    syncWithSave(): void;
+    takeDamage(damage: number, onDefeated: () => void): boolean;
     update(dt: number, timeSeconds: number, playerPos: THREE.Vector3, onGeyserHit: () => void): void;
 }

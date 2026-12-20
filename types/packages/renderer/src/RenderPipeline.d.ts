@@ -1,5 +1,18 @@
 import * as THREE from 'three';
-import { PostProcessManager } from './PostProcessManager.js';
+import { PostProcessManager, PostAntialiasing } from './PostProcessManager.js';
+import { GraphicsEnvironment } from './GraphicsEnvironment.js';
+export interface RenderPipelineOptions {
+    /** Opt in at the low-level pipeline; KairoApp enables it by default for 3D. */
+    environment?: boolean;
+    environmentIntensity?: number;
+    environmentMapSize?: number;
+    /** Post-process AA fallback; native framebuffer MSAA is configured by KairoApp. */
+    postAntialiasing?: PostAntialiasing;
+    /** MSAA samples for offscreen post-processing targets. */
+    renderSamples?: number;
+    /** Never adapt below this absolute device pixel ratio. */
+    minPixelRatio?: number;
+}
 export interface CpuProfileMap {
     webGlRenderMs: number;
     physicsStepMs: number;
@@ -38,6 +51,7 @@ export declare class RenderPipeline {
     scene: THREE.Scene;
     camera: THREE.Camera;
     postProcessing: PostProcessManager;
+    environment: GraphicsEnvironment | null;
     config: PostProcessingConfig;
     metrics: RenderMetrics;
     private lastTime;
@@ -54,7 +68,9 @@ export declare class RenderPipeline {
     private basePixelRatio;
     private baseShadowSize;
     private adaptiveBaseCaptured;
-    constructor(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera);
+    private adaptiveFrame;
+    private readonly minPixelRatio;
+    constructor(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, shadows?: boolean, options?: RenderPipelineOptions);
     /** Enable/disable automatic resolution scaling when FPS drops. */
     setAdaptiveQuality(enabled: boolean): void;
     private evaluateAdaptiveQuality;
@@ -70,9 +86,14 @@ export declare class RenderPipeline {
         ambientColor?: number;
         ambientIntensity?: number;
         shadowMapSize?: number;
+        shadowNormalBias?: number;
+        shadows?: boolean;
     }): {
         sun: THREE.DirectionalLight;
         ambient: THREE.AmbientLight;
     };
+    setEnvironmentIntensity(intensity: number): void;
+    /** Release every GPU resource owned by the pipeline. */
+    dispose(): void;
     render(): void;
 }
