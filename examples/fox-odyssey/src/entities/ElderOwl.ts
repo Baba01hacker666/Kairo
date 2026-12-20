@@ -48,7 +48,7 @@ export class ElderOwl {
     }
   };
 
-  constructor(scene: THREE.Scene, sparkleParticles: ParticleSystem, audio: ForestAudio) {
+  constructor(scene: THREE.Object3D, sparkleParticles: ParticleSystem, audio: ForestAudio) {
     this.sparkleParticles = sparkleParticles;
     this.audio = audio;
     this.position = new THREE.Vector3(4, 2.8, 3);
@@ -58,12 +58,23 @@ export class ElderOwl {
     scene.add(this.group);
 
     // 1. Perch Stone Pillar / Branch
-    const perchMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.9 });
-    const perch = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.6, 3.0, 10), perchMat);
-    perch.position.y = -1.5;
+    const perchMat = new THREE.MeshStandardMaterial({ color: 0x5b4430, roughness: 0.95, flatShading: true });
+    const perch = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.55, 2.6, 7), perchMat);
+    perch.position.y = -1.3;
     perch.receiveShadow = true;
     perch.castShadow = true;
     this.group.add(perch);
+    const perchTop = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.4, 0.4, 0.12, 12),
+      new THREE.MeshStandardMaterial({ color: 0x9a7650, roughness: 0.9 })
+    );
+    perchTop.position.y = 0.02;
+    this.group.add(perchTop);
+    const branch = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.15, 1.1, 7), perchMat);
+    branch.position.set(0.38, -0.42, 0);
+    branch.rotation.z = 1.05;
+    branch.castShadow = true;
+    this.group.add(branch);
 
     // 2. Stylized Owl Body
     const bodyMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.7 });
@@ -133,8 +144,9 @@ export class ElderOwl {
     this.group.add(this.wingRight);
 
     // Elder Wisdom Light
-    const owlLight = new THREE.PointLight(0xfde047, 1.8, 8);
+    const owlLight = new THREE.PointLight(0xfde047, 0, 8);
     owlLight.position.set(0, 1.2, 0.5);
+    owlLight.visible = false;
     this.group.add(owlLight);
   }
 

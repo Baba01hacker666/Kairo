@@ -3,13 +3,17 @@
  * captures screenshot and video recording artifacts.
  */
 import { chromium } from 'playwright';
-import { createServer } from 'vite';
+import { preview } from 'vite';
 import path from 'path';
+import fs from 'fs';
+
+const ARTIFACT_DIR = path.join(process.cwd(), 'output', 'qa');
 
 async function run() {
+  fs.mkdirSync(ARTIFACT_DIR, { recursive: true });
   console.log('🚀 Starting Vite preview server...');
-  const server = await createServer({
-    server: { port: 4173 }
+  const server = await preview({
+    preview: { host: '127.0.0.1', port: 4173, strictPort: true }
   });
   await server.listen();
   console.log('Server running at http://localhost:4173');
@@ -22,8 +26,7 @@ async function run() {
       '--no-sandbox',
       '--disable-setuid-sandbox',
       '--ignore-gpu-blocklist',
-      '--disable-dev-shm-usage',
-      '--disable-web-security'
+      '--disable-dev-shm-usage'
     ]
   });
 
@@ -37,7 +40,7 @@ async function run() {
   // Listen for browser downloads and save directly to project root
   page.on('download', async (download) => {
     const filename = download.suggestedFilename() || 'fox-level1-qa-gameplay-recording.webm';
-    const targetPath = path.join(process.cwd(), filename);
+    const targetPath = path.join(ARTIFACT_DIR, filename);
     await download.saveAs(targetPath);
     console.log(`📥 Saved downloaded recording artifact: ${targetPath}`);
   });
@@ -48,7 +51,7 @@ async function run() {
   await page.waitForTimeout(3000);
 
   // Take initial loading screenshot
-  await page.screenshot({ path: path.join(process.cwd(), 'fox-level1-qa-start.png') });
+  await page.screenshot({ path: path.join(ARTIFACT_DIR, 'fox-level1-qa-start.png') });
 
   console.log('🤖 Triggering AI Test & Record button...');
   await page.evaluate(() => {
@@ -63,7 +66,7 @@ async function run() {
   await page.waitForTimeout(14000);
 
   // Take Level 1 clearance screenshot
-  const screenshotPath = path.join(process.cwd(), 'fox-level1-qa-cleared.png');
+  const screenshotPath = path.join(ARTIFACT_DIR, 'fox-level1-qa-cleared.png');
   await page.screenshot({ path: screenshotPath, fullPage: true });
   console.log(`📸 Saved Level 1 QA Screenshot artifact to: ${screenshotPath}`);
 

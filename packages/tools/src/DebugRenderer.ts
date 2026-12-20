@@ -1,21 +1,35 @@
 import * as THREE from 'three';
-import { KairoApp } from '@kairo/core';
 
+export interface DebugRendererHost {
+  scene: THREE.Scene;
+  engine: {
+    events: {
+      on(event: 'update', handler: () => void): () => void;
+    };
+  };
+}
+
+type WireframeMaterial = THREE.Material & { wireframe?: boolean };
+interface WireframeState {
+  material: WireframeMaterial;
+  wireframe: boolean;
+}
+interface BoundingBoxState {
+  helper: THREE.BoxHelper;
+  unsubscribe: () => void;
+}
+
+/** Debug visualizations with explicit ownership of helpers and listeners. */
 export class DebugRenderer {
   private gridHelper: THREE.GridHelper | null = null;
   private axesHelper: THREE.AxesHelper | null = null;
-  private cameraHelper: THREE.CameraHelper | null = null;
-  
-  // Trackers
-  private boundingBoxHelpers: Map<THREE.Object3D, THREE.BoxHelper> = new Map();
-  private wireframeMaterials: Map<THREE.Mesh, THREE.Material | THREE.Material[]> = new Map();
-  private isWireframeMode: boolean = false;
+  private boundingBoxHelpers = new Map<THREE.Object3D, BoundingBoxState>();
+  private wireframeMaterials = new Map<THREE.Mesh, WireframeState[]>();
+  private isWireframeMode = false;
+  private disposed = false;
 
-  constructor(private app: KairoApp) {}
+  constructor(private readonly app: DebugRendererHost) {}
 
-  /**
-   * Toggles a 3D Grid Overlay on the XZ plane.
-   */
   public toggleGrid(size: number = 100, divisions: number = 100): void {
     if (this.gridHelper) {
       this.app.scene.remove(this.gridHelper);
@@ -27,9 +41,6 @@ export class DebugRenderer {
     }
   }
 
-  /**
-   * Toggles the Global Pivot/Origin indicator (AxesHelper)
-   */
   public toggleOriginIndicator(size: number = 5): void {
     if (this.axesHelper) {
       this.app.scene.remove(this.axesHelper);
@@ -41,81 +52,73 @@ export class DebugRenderer {
     }
   }
 
-  /**
-   * Toggles a global wireframe mode for all meshes in the scene.
-   */
+  /** Toggle wireframe in place, preserving material identity and GPU resources. */
   public toggleWireframe(): void {
     this.isWireframeMode = !this.isWireframeMode;
-    
-    this.app.scene.traverse((child) => {
-      if (child instanceof THREE.Mesh) {
-        if (this.isWireframeMode) {
-          // Save original material
-          this.wireframeMaterials.set(child, child.material);
-          // Apply wireframe
-          child.material = new THREE.MeshBasicMaterial({
-            color: 0x00ff00,
-            wireframe: true
-          });
-        } else {
-          // Restore original material
-          const orig = this.wireframeMaterials.get(child);
-          if (orig) {
-            child.material = orig;
-          }
+    if (this.isWireframeMode) {
+      this.app.scene.traverse(child => {
+        if (!(child instanceof THREE.Mesh)) return;
+        const materials = Array.isArray(child.material) ? child.material : [child.material];
+        const states: WireframeState[] = [];
+        for (const material of materials) {
+          if (!('wireframe' in material)) continue;
+          const wireframeMaterial = material as WireframeMaterial;
+          states.push({ material: wireframeMaterial, wireframe: wireframeMaterial.wireframe === true });
+          wireframeMaterial.wireframe = true;
         }
-      }
-    });
-    
-    if (!this.isWireframeMode) {
-      this.wireframeMaterials.clear();
+        this.wireframeMaterials.set(child, states);
+      });
+    } else {
+      this.restoreWireframeMaterials();
     }
   }
 
-  /**
-   * Draws an AABB Bounding Box around a specific 3D Object.
-   */
+  private restoreWireframeMaterials(): void {
+    this.wireframeMaterials.forEach(states => {
+      states.forEach(({ material, wireframe }) => {
+        material.wireframe = wireframe;
+      });
+    });
+    this.wireframeMaterials.clear();
+  }
+
   public showBoundingBox(object: THREE.Object3D, color: number = 0xffff00): void {
     if (this.boundingBoxHelpers.has(object)) return;
-    const box = new THREE.BoxHelper(object, color);
-    this.app.scene.add(box);
-    this.boundingBoxHelpers.set(object, box);
-    
-    // Auto update hook
-    const onUpdate = () => {
-      if (this.boundingBoxHelpers.has(object)) {
-        box.update();
+    const helper = new THREE.BoxHelper(object, color);
+    const state: BoundingBoxState = { helper, unsubscribe: () => {} };
+    this.boundingBoxHelpers.set(object, state);
+    this.app.scene.add(helper);
+    state.unsubscribe = this.app.engine.events.on('update', () => {
+      if (this.boundingBoxHelpers.get(object) === state) {
+        helper.update();
       } else {
-        this.app.engine.events.off('update', onUpdate);
+        state.unsubscribe();
       }
-    };
-    this.app.engine.events.on('update', onUpdate);
+    });
   }
 
-  /**
-   * Removes an AABB Bounding Box around a specific 3D Object.
-   */
   public hideBoundingBox(object: THREE.Object3D): void {
-    const box = this.boundingBoxHelpers.get(object);
-    if (box) {
-      this.app.scene.remove(box);
-      box.dispose();
-      this.boundingBoxHelpers.delete(object);
-    }
+    const state = this.boundingBoxHelpers.get(object);
+    if (!state) return;
+    state.unsubscribe();
+    this.app.scene.remove(state.helper);
+    state.helper.dispose();
+    this.boundingBoxHelpers.delete(object);
   }
 
-  /**
-   * Clears all debug visualizations
-   */
   public clear(): void {
     if (this.gridHelper) this.toggleGrid();
     if (this.axesHelper) this.toggleOriginIndicator();
-    if (this.isWireframeMode) this.toggleWireframe();
-    
-    this.boundingBoxHelpers.forEach((box, obj) => {
-      this.app.scene.remove(box);
-      box.dispose();
-    });
-    this.boundingBoxHelpers.clear();
+    if (this.isWireframeMode) {
+      this.isWireframeMode = false;
+      this.restoreWireframeMaterials();
+    }
+    this.boundingBoxHelpers.forEach((state, object) => this.hideBoundingBox(object));
+  }
+
+  public dispose(): void {
+    if (this.disposed) return;
+    this.clear();
+    this.disposed = true;
   }
 }

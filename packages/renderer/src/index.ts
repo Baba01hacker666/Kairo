@@ -3,6 +3,7 @@ export * from './ShaderMaterial.ts';
 export * from './ShaderPresets.ts';
 export * from './ShaderGraphCompiler.ts';
 export * from './Lighting.ts';
+export * from './GraphicsEnvironment.ts';
 export * from './Particles.ts';
 export * from './Camera.ts';
 export * from './RenderPipeline.ts';

@@ -113,6 +113,7 @@ export class CrystalPeaksWorld {
     this.crystalGeysers = [
       { x: -12, z: 8, force: 18.0 },
       { x: 14, z: 6, force: 20.0 },
+      { x: 0, z: 7, force: 22.0 }, // Altar launch: breaks the Behemoth seal.
       { x: 0, z: -22, force: 22.0 },
       { x: -20, z: -12, force: 19.0 }
     ];
@@ -190,14 +191,18 @@ export class CrystalPeaksWorld {
     if (Math.abs(x) < 14 && z > -10 && z < 20) {
       h = Math.min(h, 0.2);
     }
-    return Math.max(0, h);
+    return h;
   }
 
-  public checkGeyserBounce(playerPos: THREE.Vector3, now: number, onBounce: (force: number) => void): boolean {
+  public checkGeyserBounce(
+    playerPos: THREE.Vector3,
+    now: number,
+    onBounce: (force: number, geyser: { x: number; z: number; force: number }) => void
+  ): boolean {
     for (const g of this.crystalGeysers) {
       const d = Math.hypot(playerPos.x - g.x, playerPos.z - g.z);
       if (d < 1.6 && playerPos.y < 2.0) {
-        onBounce(g.force);
+        onBounce(g.force, g);
         return true;
       }
     }

@@ -1,5 +1,19 @@
 import * as THREE from 'three';
-import { PostProcessManager } from './PostProcessManager.ts';
+import { PostProcessManager, PostAntialiasing } from './PostProcessManager.ts';
+import { GraphicsEnvironment, GraphicsEnvironmentOptions } from './GraphicsEnvironment.ts';
+
+export interface RenderPipelineOptions {
+  /** Opt in at the low-level pipeline; KairoApp enables it by default for 3D. */
+  environment?: boolean;
+  environmentIntensity?: number;
+  environmentMapSize?: number;
+  /** Post-process AA fallback; native framebuffer MSAA is configured by KairoApp. */
+  postAntialiasing?: PostAntialiasing;
+  /** MSAA samples for offscreen post-processing targets. */
+  renderSamples?: number;
+  /** Never adapt below this absolute device pixel ratio. */
+  minPixelRatio?: number;
+}
 
 export interface CpuProfileMap {
   webGlRenderMs: number;
@@ -42,6 +56,7 @@ export class RenderPipeline {
   public scene: THREE.Scene;
   public camera: THREE.Camera;
   public postProcessing: PostProcessManager;
+  public environment: GraphicsEnvironment | null = null;
 
   public config: PostProcessingConfig = {
     bloom: false,
@@ -85,22 +100,49 @@ export class RenderPipeline {
   private basePixelRatio: number = 0; // captured from the app's configured ratio
   private baseShadowSize: number = 1024;
   private adaptiveBaseCaptured: boolean = false;
+  private adaptiveFrame: number = 0;
+  private readonly minPixelRatio: number;
 
-  constructor(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera) {
+  constructor(
+    renderer: THREE.WebGLRenderer,
+    scene: THREE.Scene,
+    camera: THREE.Camera,
+    shadows: boolean = true,
+    options: RenderPipelineOptions = {}
+  ) {
     this.renderer = renderer;
     this.scene = scene;
     this.camera = camera;
-    this.postProcessing = new PostProcessManager(this.renderer, this.scene, this.camera);
+    this.minPixelRatio = Math.max(0.1, options.minPixelRatio ?? 0.75);
+    this.postProcessing = new PostProcessManager(this.renderer, this.scene, this.camera, {
+      antialias: options.postAntialiasing ?? 'none',
+      samples: options.renderSamples ?? 0
+    });
 
-    this.setupRendererDefaults();
+    this.setupRendererDefaults(shadows);
+    if (options.environment === true) {
+      const environmentOptions: GraphicsEnvironmentOptions = {
+        intensity: options.environmentIntensity,
+        size: options.environmentMapSize
+      };
+      this.environment = new GraphicsEnvironment(renderer, scene, environmentOptions);
+    }
   }
 
   /** Enable/disable automatic resolution scaling when FPS drops. */
   public setAdaptiveQuality(enabled: boolean): void {
+    if (this.adaptiveEnabled === enabled) return;
     this.adaptiveEnabled = enabled;
-    this.adaptiveLevel = 0;
+    this.adaptiveTimer = 0;
     this.lowFpsStreak = 0;
     this.highFpsStreak = 0;
+
+    // Disabling adaptation must restore the host's original quality rather
+    // than leaving the renderer stuck at the last reduced resolution.
+    if (!enabled && this.adaptiveBaseCaptured) {
+      this.adaptiveLevel = 0;
+      this.applyAdaptiveLevel();
+    }
   }
 
   private evaluateAdaptiveQuality(dtMs: number): void {
@@ -150,7 +192,17 @@ export class RenderPipeline {
     const shadowStep = this.SHADOW_MAP_STEPS[this.adaptiveLevel];
 
     // Scale the render resolution (setPixelRatio re-sizes the drawing buffer)
-    this.renderer.setPixelRatio(this.basePixelRatio * ratioStep);
+    // Resolution scaling may reduce quality, but never upscale an explicitly
+    // low base ratio or cross the host's sharpness floor.
+    const pixelRatio = Math.min(
+      this.basePixelRatio,
+      Math.max(this.minPixelRatio, this.basePixelRatio * ratioStep)
+    );
+    this.renderer.setPixelRatio(pixelRatio);
+    this.postProcessing.setPixelRatio(pixelRatio);
+    this.adaptiveFrame = 0;
+    this.renderer.shadowMap.autoUpdate = this.adaptiveLevel < 2;
+    this.renderer.shadowMap.needsUpdate = true;
 
     // Scale the shadow map; dispose + null forces three.js to reallocate it
     if (this.currentSun && this.currentSun.shadow) {
@@ -168,17 +220,14 @@ export class RenderPipeline {
     this.highFpsStreak = 0;
   }
 
-  private setupRendererDefaults(): void {
-    // Native high-resolution rendering with maximum visual crispness
-    this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    // Respect a pixel ratio the host app already configured (e.g. KairoApp sets
-    // min(devicePixelRatio, 2)); only upgrade the renderer's default 1x.
-    if (this.renderer.getPixelRatio() <= 1) {
-      const ratio = typeof window !== 'undefined' ? Math.min(window.devicePixelRatio, 1.5) : 1;
-      this.renderer.setPixelRatio(ratio);
-    }
+  private setupRendererDefaults(shadows: boolean): void {
+    this.renderer.shadowMap.enabled = shadows;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.shadowMap.autoUpdate = true;
+    // Pixel ratio belongs to the host app. In particular, do not overwrite an
+    // explicit 1x or sub-1x cap with the device's default ratio here.
 
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = this.config.exposure;
   }
@@ -197,9 +246,12 @@ export class RenderPipeline {
     ambientColor?: number;
     ambientIntensity?: number;
     shadowMapSize?: number;
+    shadowNormalBias?: number;
+    shadows?: boolean;
   }): { sun: THREE.DirectionalLight; ambient: THREE.AmbientLight } {
     if (this.currentSun) {
       this.scene.remove(this.currentSun);
+      this.scene.remove(this.currentSun.target);
       if (this.currentSun.shadow && this.currentSun.shadow.map) {
         this.currentSun.shadow.map.dispose();
       }
@@ -212,8 +264,11 @@ export class RenderPipeline {
     const sunIntensity = options.sunIntensity ?? 2.5;
     const sun = new THREE.DirectionalLight(sunColor, sunIntensity);
     sun.position.set(...(options.sunPosition ?? [-15, 30, -15]));
-    sun.castShadow = true;
-    
+    const shadows = options.shadows ?? true;
+    sun.castShadow = shadows;
+    this.renderer.shadowMap.enabled = shadows;
+    this.renderer.shadowMap.needsUpdate = true;
+
     const size = options.shadowMapSize ?? 1024;
     this.baseShadowSize = size;
     sun.shadow.mapSize.width = size;
@@ -225,6 +280,7 @@ export class RenderPipeline {
     sun.shadow.camera.top = 30;
     sun.shadow.camera.bottom = -30;
     sun.shadow.bias = -0.0005;
+    sun.shadow.normalBias = options.shadowNormalBias ?? 0.02;
 
     const ambientColor = options.ambientColor ?? 0xddeeff;
     const ambientIntensity = options.ambientIntensity ?? 0.8;
@@ -237,6 +293,30 @@ export class RenderPipeline {
     this.currentAmbient = ambient;
 
     return { sun, ambient };
+  }
+
+  public setEnvironmentIntensity(intensity: number): void {
+    this.environment?.setIntensity(intensity);
+  }
+
+  /** Release every GPU resource owned by the pipeline. */
+  public dispose(): void {
+    this.postProcessing.dispose();
+    this.environment?.dispose();
+    this.environment = null;
+    if (this.currentSun) {
+      this.scene.remove(this.currentSun);
+      this.scene.remove(this.currentSun.target);
+      this.currentSun.shadow.map?.dispose();
+      this.currentSun.shadow.map = null;
+      this.currentSun.dispose();
+      this.currentSun = null;
+    }
+    if (this.currentAmbient) {
+      this.scene.remove(this.currentAmbient);
+      this.currentAmbient.dispose();
+      this.currentAmbient = null;
+    }
   }
 
   public render(): void {
@@ -255,6 +335,14 @@ export class RenderPipeline {
 
     // Auto quality scaling: keep the game smooth before it starts dropping frames
     this.evaluateAdaptiveQuality(dt);
+
+    // Lower tiers reuse the shadow map for a few frames. Preserve an explicit
+    // invalidation (light change/resize) so the next render always refreshes it.
+    if (this.renderer.shadowMap.enabled && !this.renderer.shadowMap.autoUpdate && !this.renderer.shadowMap.needsUpdate) {
+      this.adaptiveFrame++;
+      const interval = this.adaptiveLevel >= 3 ? 6 : 3;
+      this.renderer.shadowMap.needsUpdate = this.adaptiveFrame % interval === 0;
+    }
 
     // Measure exact CPU render execution time
     const t0 = performance.now();

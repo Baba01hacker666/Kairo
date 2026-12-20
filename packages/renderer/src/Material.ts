@@ -1,4 +1,4 @@
-import { Color } from '../../core/src/Math.ts';
+import { Color } from '../../math/src/Math.ts';
 import { CustomShaderMaterial } from './ShaderMaterial.ts';
 import { ShaderPresets, ShaderPresetName } from './ShaderPresets.ts';
 

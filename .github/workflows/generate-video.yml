@@ -14,19 +14,23 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
+          cache: 'npm'
 
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
 
-      - name: Install dependencies
+      - name: Install locked dependencies
+        run: |
+          npm ci
+          pip install edge-tts
+
+      - name: Install browser and media dependencies
         run: |
           sudo apt-get update && sudo apt-get install -y ffmpeg
-          npm ci
-          npm install puppeteer express
-          pip install edge-tts
+          npx playwright install --with-deps chromium
 
       - name: Generate Voiceover (edge-tts)
         run: |
@@ -38,14 +42,13 @@ jobs:
           mkdir -p dist/examples/gdp-explainer
           cp examples/gdp-explainer/voiceover.mp3 dist/examples/gdp-explainer/
 
-      - name: Run Puppeteer Video Generator
+      - name: Run Playwright Video Generator
         run: node scripts/generate-gdp-video.js
         
       - name: Merge Audio and Video (ffmpeg)
         run: |
           # The downloaded webm has no audio, we merge it with the mp3 voiceover
-          FILE=$(ls output/*.webm | head -n 1)
-          ffmpeg -i "$FILE" -i examples/gdp-explainer/voiceover.mp3 -c:v copy -c:a aac -map 0:v:0 -map 1:a:0 output/gdp_explainer_final.mp4
+          ffmpeg -y -i output/gdp-explainer.webm -i examples/gdp-explainer/voiceover.mp3 -c:v copy -c:a aac -map 0:v:0 -map 1:a:0 output/gdp_explainer_final.mp4
 
       - name: Upload Video Artifact
         uses: actions/upload-artifact@v4

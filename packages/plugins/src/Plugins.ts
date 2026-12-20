@@ -1,4 +1,4 @@
-import { Engine } from '../../core/src/Engine.ts';
+import type { Engine } from '../../core/src/Engine.ts';
 
 export interface PluginMeta {
   id: string;

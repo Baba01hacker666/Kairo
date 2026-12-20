@@ -3,6 +3,7 @@ import { SpiritWisp } from '../types.ts';
 import { ParticleSystem } from '@kairo/renderer';
 import { GameState } from '../state.ts';
 import { ForestAudio } from '../audio/ForestAudio.ts';
+import { createGlowSprite } from './GlowSprite.ts';
 
 export class WispManager {
   public wisps: SpiritWisp[] = [];
@@ -10,7 +11,7 @@ export class WispManager {
   private audio: ForestAudio;
   private _orbitTarget: THREE.Vector3 = new THREE.Vector3();
 
-  constructor(scene: THREE.Scene, sparkleParticles: ParticleSystem, audio: ForestAudio) {
+  constructor(scene: THREE.Object3D, sparkleParticles: ParticleSystem, audio: ForestAudio) {
     this.sparkleParticles = sparkleParticles;
     this.audio = audio;
 
@@ -27,17 +28,28 @@ export class WispManager {
       g.position.set(loc.x, 2.0, loc.z);
 
       const orb = new THREE.Mesh(
-        new THREE.SphereGeometry(0.4, 16, 16),
+        new THREE.SphereGeometry(0.28, 20, 16),
         new THREE.MeshStandardMaterial({
-          color: 0xfef08a,
+          color: 0xfff3b0,
           emissive: 0xfacc15,
-          emissiveIntensity: 1.5,
-          roughness: 0.1
+          emissiveIntensity: 2.0,
+          roughness: 0.15
         })
       );
       g.add(orb);
+      const glow = createGlowSprite(0xfde047, 2.1, 0.55);
+      g.add(glow);
+      const orbitRing = new THREE.Mesh(
+        new THREE.TorusGeometry(0.48, 0.018, 6, 32),
+        new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.65, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      orbitRing.rotation.x = Math.PI / 2.8;
+      g.add(orbitRing);
 
-      const pLight = new THREE.PointLight(0xfde047, 2.5, 12);
+      // Emissive geometry and the sprite carry the glow without adding five
+      // forward point lights to every material in the Grove.
+      const pLight = new THREE.PointLight(0xfde047, 0, 12);
+      pLight.visible = false;
       g.add(pLight);
 
       const isCollected = GameState.instance.collectedWispIds.has(idx);

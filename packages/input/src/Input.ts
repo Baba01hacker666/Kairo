@@ -1,4 +1,4 @@
-import { Vector2 } from '../../core/src/Math.ts';
+import { Vector2 } from '../../math/src/Math.ts';
 import { ComboDetector, InputCombo } from './ComboDetector.ts';
 
 export enum MouseButton {

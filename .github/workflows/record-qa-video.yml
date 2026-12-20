@@ -24,28 +24,21 @@ jobs:
           node-version: '22'
           cache: 'npm'
 
-      - name: Install Dependencies
-        run: npm install
+      - name: Install locked dependencies
+        run: npm ci
 
       - name: Install Playwright Browsers & System Dependencies
-        run: |
-          sudo apt-get update && sudo apt-get install -y libasound2t64 libgbm1 libnspr4 libnss3 || true
-          npx playwright install chromium
+        run: npx playwright install --with-deps chromium
 
       - name: Build Web Application
         run: npm run build
 
-      - name: Execute Headless AI Gameplay & Video Capture (xvfb)
-        run: |
-          xvfb-run node scripts/record-level1-qa.js
+      - name: Execute Headless AI Gameplay & Video Capture
+        run: node scripts/record-level1-qa.js
 
       - name: Upload Level 1 QA Video Recording Artifact
         uses: actions/upload-artifact@v4
         with:
           name: fox-level1-qa-gameplay-recording
-          path: |
-            *.webm
-            *.png
-            *.mp4
-            *.json
+          path: output/qa/
           retention-days: 30

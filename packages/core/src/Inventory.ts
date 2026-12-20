@@ -1,4 +1,4 @@
-import { EventEmitter } from './EventSystem.ts';
+import { EventEmitter } from '@kairo/events';
 
 export type ItemType = 'weapon' | 'armor' | 'consumable' | 'quest' | 'material' | 'misc' | string;
 

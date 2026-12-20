@@ -1,4 +1,4 @@
-import { Serializer } from '../../core/src/Serializer.ts';
+import { Serializer } from '@kairo/serialization';
 
 export interface CompilationOptions {
   minifyShaders?: boolean;

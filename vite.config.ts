@@ -8,7 +8,7 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     emptyOutDir: true,
-    rollupOptions: {
+    rolldownOptions: {
       input: {
         racing: 'examples/racing-game/index.html',
         main: 'index.html',
@@ -40,9 +40,14 @@ export default defineConfig({
         neonblitz: 'examples/neon-blitz/index.html'
       },
       output: {
-        manualChunks(id) {
-          if (id.includes('node_modules/three')) return 'three';
-          if (id.includes('node_modules')) return 'vendor';
+        codeSplitting: {
+          groups: [
+            { name: 'preload', test: /vite[\\/]preload-helper/, priority: 4 },
+            // Optional Babylon code must stay out of the common initial chunk.
+            { name: 'babylon', test: /node_modules[\\/]@babylonjs[\\/]/, priority: 3 },
+            { name: 'three', test: /node_modules[\\/]three[\\/]/, priority: 2 },
+            { name: 'vendor', test: /node_modules[\\/]/, priority: 1 }
+          ]
         }
       }
     }
@@ -63,7 +68,10 @@ export default defineConfig({
       '@kairo/plugins': '/packages/plugins/src/index.ts',
       '@kairo/ui': '/packages/ui/src/index.ts',
       '@kairo/tools': '/packages/tools/src/index.ts',
-      '@kairo/events': '/packages/events/src/index.ts'
+      '@kairo/events': '/packages/events/src/index.ts',
+      '@kairo/serialization': '/packages/serialization/src/index.ts',
+      '@kairo/math': '/packages/math/src/index.ts',
+      '@kairo/procedural': '/packages/procedural/src/index.ts'
     }
   }
 });

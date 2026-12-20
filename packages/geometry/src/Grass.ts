@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { PRNG } from '../../core/src/Procedural.ts';
+import { PRNG } from '../../procedural/src/Procedural.ts';
 
 /**
  * @kairo/geometry — Instanced grass field.

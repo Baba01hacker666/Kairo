@@ -1,5 +1,5 @@
 import { CustomShaderMaterial } from './ShaderMaterial.ts';
-import { Color } from '../../core/src/Math.ts';
+import { Color } from '../../math/src/Math.ts';
 
 export type ShaderPresetName = 'water' | 'dissolve' | 'hologram' | 'toon' | 'fresnel';
 
@@ -85,7 +85,7 @@ export class ShaderPresets {
 
           float t = clamp((vWaveHeight + 0.1) / 0.25, 0.0, 1.0);
           vec4 waterColor = mix(u_deepColor, u_shallowColor, t);
-          waterColor = mix(waterColor, vec4(0.1, 0.8, 1.0, 1.0), fresnel * 0.4);
+          waterColor = mix(waterColor, vec4(0.35, 0.55, 0.65, 1.0), fresnel * 0.35);
 
           // Specular highlight in world space
           vec3 lightDir = normalize(vec3(0.5, 1.0, 0.5));
@@ -98,6 +98,8 @@ export class ShaderPresets {
           finalColor.rgb += vec3(spec * 0.8);
 
           gl_FragColor = finalColor;
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
         }
       `
     });

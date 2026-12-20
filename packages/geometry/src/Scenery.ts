@@ -1,5 +1,34 @@
 import * as THREE from 'three';
-import { PRNG } from '../../core/src/Procedural.ts';
+import { PRNG } from '../../procedural/src/Procedural.ts';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+
+function createCanopyClusterGeometry(): THREE.BufferGeometry {
+  const main = new THREE.DodecahedronGeometry(0.85, 1);
+  main.scale(1, 0.9, 1);
+  const left = new THREE.IcosahedronGeometry(0.58, 1);
+  left.translate(-0.55, -0.12, 0.06);
+  const right = new THREE.IcosahedronGeometry(0.62, 1);
+  right.translate(0.52, 0.14, -0.08);
+  const crown = new THREE.IcosahedronGeometry(0.5, 1);
+  crown.translate(0, 0.55, 0);
+  const merged = mergeGeometries([main, left, right, crown], false)!;
+  [main, left, right, crown].forEach(part => part.dispose());
+  return merged;
+}
+
+function createCanopyBlobGeometry(): THREE.BufferGeometry {
+  const left = new THREE.IcosahedronGeometry(0.55, 1);
+  left.translate(-0.35, 0, 0);
+  const right = new THREE.IcosahedronGeometry(0.48, 1);
+  right.translate(0.38, 0.12, 0.08);
+  const merged = mergeGeometries([left, right], false)!;
+  left.dispose();
+  right.dispose();
+  return merged;
+}
+
+const CANOPY_CLUSTER_GEOMETRY = createCanopyClusterGeometry();
+const CANOPY_BLOB_GEOMETRY = createCanopyBlobGeometry();
 
 /**
  * @kairo/geometry — Small composite scenery helpers (trees, rocks, clouds).
@@ -38,16 +67,36 @@ export function createTree(opts: TreeOptions = {}): THREE.Group {
   group.add(trunk);
 
   const canopyMat = new THREE.MeshStandardMaterial({ color: opts.canopyColor ?? 0x3c7a2e, roughness: 0.9 });
-  const canopy = new THREE.Mesh(new THREE.DodecahedronGeometry(canopyRadius, 1), canopyMat);
+  const canopy = new THREE.Mesh(CANOPY_CLUSTER_GEOMETRY, canopyMat);
+  canopy.scale.set(canopyRadius, canopyRadius * 0.9, canopyRadius);
   canopy.position.y = trunkHeight + canopyRadius * 0.6;
   canopy.castShadow = true;
+  canopy.receiveShadow = true;
   group.add(canopy);
 
-  // Optional second blob for a rounder silhouette
-  const blob = new THREE.Mesh(new THREE.IcosahedronGeometry(canopyRadius * 0.55, 1), canopyMat);
+  // A smaller offset cluster breaks up the silhouette without another draw call
+  // in the instanced field variant below.
+  const blob = new THREE.Mesh(CANOPY_BLOB_GEOMETRY, canopyMat);
+  blob.scale.setScalar(canopyRadius * 0.55);
   blob.position.set(canopyRadius * 0.5, trunkHeight + canopyRadius * 0.3, prng.nextFloat(-0.3, 0.3));
   blob.castShadow = true;
   group.add(blob);
+
+  // Hero trees get real tapering branches; distant instanced trees stay cheap.
+  const branchMaterial = trunk.material as THREE.MeshStandardMaterial;
+  for (const side of [-1, 1]) {
+    const start = new THREE.Vector3(0, trunkHeight * 0.68, 0);
+    const end = new THREE.Vector3(side * canopyRadius * 0.48, trunkHeight + canopyRadius * 0.22, side * 0.08);
+    const direction = end.clone().sub(start);
+    const branch = new THREE.Mesh(
+      new THREE.CylinderGeometry(trunkRadius * 0.28, trunkRadius * 0.52, direction.length(), 7),
+      branchMaterial
+    );
+    branch.position.copy(start).add(end).multiplyScalar(0.5);
+    branch.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize());
+    branch.castShadow = true;
+    group.add(branch);
+  }
 
   return group;
 }
@@ -124,8 +173,8 @@ export function createTreeField(opts: TreeFieldOptions): THREE.Group {
 
   // Unit geometries, scaled per instance so every tree keeps its own size
   const trunkGeo = new THREE.CylinderGeometry(0.8, 1, 1, 8);
-  const canopyGeo = new THREE.DodecahedronGeometry(1, 1);
-  const blobGeo = new THREE.IcosahedronGeometry(1, 1);
+  const canopyGeo = CANOPY_CLUSTER_GEOMETRY;
+  const blobGeo = CANOPY_BLOB_GEOMETRY;
 
   const trunkMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1.0 });
   const canopyMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });

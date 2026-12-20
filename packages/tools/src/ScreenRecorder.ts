@@ -6,6 +6,7 @@
 export class ScreenRecorder {
   private canvas: HTMLCanvasElement;
   private mediaRecorder: MediaRecorder | null = null;
+  private stream: MediaStream | null = null;
   private recordedChunks: Blob[] = [];
   public isRecording: boolean = false;
 
@@ -43,8 +44,9 @@ export class ScreenRecorder {
     if (this.isRecording) return false;
 
     this.recordedChunks = [];
-    const stream = (this.canvas as any).captureStream ? (this.canvas as any).captureStream(fps) : null;
+    const stream: MediaStream | null = (this.canvas as any).captureStream ? (this.canvas as any).captureStream(fps) : null;
     if (!stream) return false;
+    this.stream = stream;
 
     let mimeType = 'video/webm';
     if (MediaRecorder.isTypeSupported('video/webm;codecs=vp9')) {
@@ -71,6 +73,11 @@ export class ScreenRecorder {
       this.isRecording = true;
       return true;
     } catch (e) {
+      stream.getTracks().forEach(track => track.stop());
+      this.stream = null;
+      this.mediaRecorder = null;
+      this.recordedChunks = [];
+      this.isRecording = false;
       console.warn('Failed to start MediaRecorder:', e);
       return false;
     }
@@ -90,6 +97,10 @@ export class ScreenRecorder {
         this.isRecording = false;
         const mimeType = this.mediaRecorder?.mimeType || 'video/webm';
         const blob = new Blob(this.recordedChunks, { type: mimeType });
+        this.stream?.getTracks().forEach(track => track.stop());
+        this.stream = null;
+        this.mediaRecorder = null;
+        this.recordedChunks = [];
 
         if (typeof document !== 'undefined') {
           const url = URL.createObjectURL(blob);
@@ -108,7 +119,39 @@ export class ScreenRecorder {
         resolve(blob);
       };
 
-      this.mediaRecorder.stop();
+      try {
+        this.mediaRecorder.stop();
+      } catch {
+        this.stream?.getTracks().forEach(track => track.stop());
+        this.stream = null;
+        this.mediaRecorder = null;
+        this.recordedChunks = [];
+        this.isRecording = false;
+        resolve(null);
+      }
     });
+  }
+
+  /** Stop capture tracks and release recorder handlers when the owner is disposed. */
+  public dispose(): void {
+    const recorder = this.mediaRecorder;
+    this.mediaRecorder = null;
+    this.isRecording = false;
+
+    if (recorder) {
+      recorder.ondataavailable = null;
+      recorder.onstop = null;
+      if (recorder.state === 'recording' || recorder.state === 'paused') {
+        try {
+          recorder.stop();
+        } catch {
+          // The tracks below still need to be released if the recorder already stopped.
+        }
+      }
+    }
+
+    this.stream?.getTracks().forEach(track => track.stop());
+    this.stream = null;
+    this.recordedChunks = [];
   }
 }

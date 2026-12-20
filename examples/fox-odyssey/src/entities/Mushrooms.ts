@@ -8,7 +8,7 @@ export class MushroomManager {
   private sparkleParticles: ParticleSystem;
   private audio: ForestAudio;
 
-  constructor(scene: THREE.Scene, sparkleParticles: ParticleSystem, audio: ForestAudio) {
+  constructor(scene: THREE.Object3D, sparkleParticles: ParticleSystem, audio: ForestAudio) {
     this.sparkleParticles = sparkleParticles;
     this.audio = audio;
 

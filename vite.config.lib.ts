@@ -41,7 +41,10 @@ export default defineConfig({
       '@kairo/plugins': path.resolve(__dirname, 'packages/plugins/src/index.ts'),
       '@kairo/ui': path.resolve(__dirname, 'packages/ui/src/index.ts'),
       '@kairo/tools': path.resolve(__dirname, 'packages/tools/src/index.ts'),
-      '@kairo/events': path.resolve(__dirname, 'packages/events/src/index.ts')
+      '@kairo/events': path.resolve(__dirname, 'packages/events/src/index.ts'),
+      '@kairo/serialization': path.resolve(__dirname, 'packages/serialization/src/index.ts'),
+      '@kairo/math': path.resolve(__dirname, 'packages/math/src/index.ts'),
+      '@kairo/procedural': path.resolve(__dirname, 'packages/procedural/src/index.ts')
     }
   }
 });

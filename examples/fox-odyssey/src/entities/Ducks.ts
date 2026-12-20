@@ -17,7 +17,7 @@ export class DuckManager {
   private _followTarget: THREE.Vector3 = new THREE.Vector3();
   private _lookTarget: THREE.Vector3 = new THREE.Vector3();
 
-  constructor(scene: THREE.Scene, sparkleParticles: ParticleSystem) {
+  constructor(scene: THREE.Object3D, sparkleParticles: ParticleSystem) {
     this.sparkleParticles = sparkleParticles;
 
     const duckPositions = [

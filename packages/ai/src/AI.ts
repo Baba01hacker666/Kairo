@@ -1,4 +1,4 @@
-import { Vector3 } from '../../core/src/Math.ts';
+import { Vector3 } from '../../math/src/Math.ts';
 
 export const NodeStatus = {
   Success: 'SUCCESS',
